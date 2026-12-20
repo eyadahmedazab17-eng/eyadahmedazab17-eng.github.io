@@ -117,10 +117,10 @@
       student: 'الطالب والمنهج'
     };
     const instructions = {
-      sky: 'حرّك الطيارة بإصبعك، واجمع النجوم وتفادى الطيارات المعادية.',
-      city: 'غيّر الحارة، اجمع الوقود وابتعد عن السيارات.',
-      tuktuk: 'غيّر الحارة وخُد 3 ركاب عشان توصلهم وتكسب مكافأة.',
-      student: 'المس الشاشة أو اضغط سهم فوق للقفز، واجمع الكتب وتخطى الحواجز.'
+      sky: 'حرّك الطيارة، اضغط نار 🔥 أو المسافة، اجمع نجوم الكوبن، وطوّر السلاح والدرع.',
+      city: 'دوس فوق للتسارع، أسفل للفرامل، يمين/يسار للدركسيون، واجمع الوقود وتفادى السيارات.',
+      tuktuk: 'خُد الركاب، انتظر إشارات المرور، أوصلهم ضمن الوقت، وكسب الفلوس والمكافآت.',
+      student: 'جري جانبي: فوق للقفز، أسفل للانزلاق، يمين/يسار لتغيير الحارة، وتفادى العقبات.'
     };
     const rewards = { sky: '⭐', city: '⛽', tuktuk: '🧑', student: '📚' };
     const hazards = { sky: '🚁', city: '🚙', tuktuk: '🚧', student: '🪨' };
@@ -144,6 +144,59 @@
     let keys = {};
     let pointerDown = false;
     let lastFrame = 0;
+    let credits = Number(localStorage.getItem('tiktoc_sky_credits') || 0);
+    let planePower = Number(localStorage.getItem('tiktoc_plane_power') || 1);
+    let planeArmor = Number(localStorage.getItem('tiktoc_plane_armor') || 0);
+    let tuktukTime = 75;
+    let tuktukCarrying = 0;
+    let citySpeed = 0;
+    let audioContext = null;
+    let musicTimer = null;
+    let musicStep = 0;
+    let boss = null;
+    let studentSliding = false;
+
+    function ensureAudio() {
+      if (!audioContext) {
+        const AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtor) audioContext = new AudioCtor();
+      }
+      if (audioContext?.state === 'suspended') audioContext.resume();
+    }
+    function tone(frequency, duration = .08, type = 'square', volume = .05) {
+      ensureAudio();
+      if (!audioContext) return;
+      const osc = audioContext.createOscillator();
+      const gain = audioContext.createGain();
+      osc.type = type;
+      osc.frequency.value = frequency;
+      gain.gain.setValueAtTime(volume, audioContext.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.001, audioContext.currentTime + duration);
+      osc.connect(gain).connect(audioContext.destination);
+      osc.start();
+      osc.stop(audioContext.currentTime + duration);
+    }
+    function boom() {
+      tone(70, .18, 'sawtooth', .09);
+      setTimeout(() => tone(45, .12, 'square', .06), 35);
+    }
+    function coinSound() {
+      tone(660, .07, 'sine', .045);
+      setTimeout(() => tone(880, .08, 'sine', .035), 60);
+    }
+    function engineSound() {
+      if (!audioContext || mode !== 'city') return;
+      tone(48 + citySpeed * .7, .09, 'sawtooth', .018);
+    }
+    function startMusic() {
+      ensureAudio();
+      if (musicTimer) clearInterval(musicTimer);
+      const notes = [220, 277, 330, 277, 196, 247, 294, 247];
+      musicTimer = setInterval(() => {
+        if (gameState !== 'playing' || document.hidden) return;
+        tone(notes[musicStep++ % notes.length], .12, 'triangle', .012);
+      }, 300);
+    }
 
     function showPortal(email) {
       activeUserEmail.textContent = email;
@@ -169,11 +222,17 @@
         errBox.textContent = 'أدخل إيميل صحيح وباسورد من 4 أحرف على الأقل.';
         return;
       }
+      ensureAudio();
+      startMusic();
       localStorage.setItem(STORAGE_KEY, email);
       showPortal(email);
     });
     logoutBtn.addEventListener('click', () => {
       localStorage.removeItem(STORAGE_KEY);
+      if (musicTimer) {
+        clearInterval(musicTimer);
+        musicTimer = null;
+      }
       stopGame();
       showLogin();
     });
@@ -186,9 +245,9 @@
     }
     const levelSets = {
       sky: [
-        { name: 'المستوى الهادئ', challenge: 'اجمع 30 نقطة وتفادى الاصطدام', target: 30, speed: .78, spawn: 1.08, lives: 3 },
-        { name: 'معركة الغروب', challenge: 'اجمع 60 نقطة والسرعة أعلى', target: 60, speed: 1.12, spawn: .92, lives: 3 },
-        { name: 'أسطول المقاتلات', challenge: 'أنجز تحدي 100 نقطة بدون خسارة ٣ قلوب', target: 100, speed: 1.42, spawn: .78, lives: 3 }
+        { name: 'سماء هادئة', challenge: 'دمر 4 طيارات واجمع النجوم', target: 30, speed: .78, spawn: 1.08, lives: 3, enemies: 4, boss: false },
+        { name: 'قوات الغروب', challenge: 'دمر 12 طيار وحارب الطيار الكبير', target: 60, speed: 1.12, spawn: .92, lives: 3, enemies: 12, boss: true },
+        { name: 'عميد القاعدة الجوية', challenge: 'أكثر طيارات وهجوم أقوى وبوس حربي', target: 100, speed: 1.42, spawn: .78, lives: 3, enemies: 20, boss: true }
       ],
       student: [
         { name: 'خطوة الفصل', challenge: 'اجمع 30 نقطة واقفز بثلاث عقبات', target: 30, speed: .82, spawn: 1.12, lives: 3 },
@@ -196,14 +255,14 @@
         { name: 'امتحان السرعة', challenge: 'أنجز 100 نقطة وبسرعة دروس متتالية', target: 100, speed: 1.48, spawn: .76, lives: 3 }
       ],
       city: [
-        { name: 'حي أول', challenge: 'وصل 50 نقطة مع الوقود مفتوح', target: 50, speed: .78, spawn: 1.12, lives: 3 },
-        { name: 'طريق القاهرة', challenge: 'اجمع وقودًا ووصل 100 نقطة', target: 100, speed: 1.12, spawn: .92, lives: 3 },
-        { name: 'سباق المحترفين', challenge: 'تحدي 150 نقطة وحافظ على الوقود', target: 150, speed: 1.42, spawn: .78, lives: 3 }
+        { name: 'تعلم الدركسيون', challenge: 'وصل 50 نقطة مع الوقود والدركسيون', target: 50, speed: .78, spawn: 1.12, lives: 3 },
+        { name: 'سباق الطريق السريع', challenge: 'اجمع الوقود ووصل 100 نقطة', target: 100, speed: 1.12, spawn: .92, lives: 3 },
+        { name: 'مطاردة وعشب المدينة', challenge: 'تحدي 150 نقطة وحافظ على الوقود', target: 150, speed: 1.42, spawn: .78, lives: 3 }
       ],
       tuktuk: [
-        { name: 'تجربة الشارع', challenge: 'اجمع 3 ركاب وأنجز 30 نقطة', target: 30, speed: .82, spawn: 1.12, lives: 3 },
-        { name: 'ساعة الزحام', challenge: 'يوصل 6 ركاب ويوصل 70 نقطة', target: 70, speed: 1.16, spawn: .92, lives: 3 },
-        { name: 'ميكانيكي بطل', challenge: 'تحدي صعب: 120 نقطة بدون تصادم', target: 120, speed: 1.45, spawn: .76, lives: 3 }
+        { name: 'توك توك الشوارع', challenge: 'اجمع الركاب اوصلهم وكسب 30 نقطة', target: 30, speed: .82, spawn: 1.12, lives: 3 },
+        { name: 'ميكروباص الزحام', challenge: 'يوصل ركاب أكتر ويوصل 70 نقطة', target: 70, speed: 1.16, spawn: .92, lives: 3 },
+        { name: 'تاكسي المحترفين', challenge: 'تحدي صعب: 120 نقطة في الوقت المحدد', target: 120, speed: 1.45, spawn: .76, lives: 3 }
       ]
     };
     let currentLevel = 0;
@@ -224,14 +283,34 @@
       fireBtn.classList.add('hidden');
       restartBtn.classList.remove('hidden');
       restartBtn.textContent = 'اختيار مرحلة';
-      levelMenu.innerHTML = `<h3 class="level-heading">اختر مرحلة — ${names[mode]}</h3><div class="level-list">${levelSets[mode].map((level, index) =>
+      const upgradePanel = mode === 'sky'
+        ? `<div class="level-card" id="upgradePower"><span class="level-number">⚡</span><span><span class="level-name">قوة السلاح: ${planePower}/3</span><span class="level-challenge">ترقية بمقذوفات أقوى — تكلف 5 نجوم</span></span><span class="level-go">${credits}</span></div>
+           <div class="level-card" id="upgradeArmor"><span class="level-number">🛡️</span><span><span class="level-name">درع الطيارة: ${planeArmor}/3</span><span class="level-challenge">ترقية تحميك من الاصطدام — تكلف 8 نجوم</span></span><span class="level-go">${credits}</span></div>`
+        : '';
+      levelMenu.innerHTML = `<h3 class="level-heading">اختر مرحلة — ${names[mode]}</h3><div class="level-list">${mode === 'sky' ? upgradePanel : ''}${levelSets[mode].map((level, index) =>
         `<button type="button" class="level-card" data-level="${index}">
           <span class="level-number">${index + 1}</span>
           <span><span class="level-name">${level.name}</span><span class="level-challenge">${level.challenge}</span></span>
           <span class="level-go">←</span>
         </button>`).join('')}</div>`;
       levelMenu.querySelectorAll('.level-card').forEach(card => {
-        card.addEventListener('click', () => startLevel(Number(card.dataset.level)));
+        if (card.dataset.level) card.addEventListener('click', () => startLevel(Number(card.dataset.level)));
+      });
+      document.getElementById('upgradePower')?.addEventListener('click', () => {
+        if (planePower < 3 && credits >= 5) {
+          credits -= 5; planePower++;
+          localStorage.setItem('tiktoc_sky_credits', credits);
+          localStorage.setItem('tiktoc_plane_power', planePower);
+          coinSound(); openLevelMenu('sky');
+        }
+      });
+      document.getElementById('upgradeArmor')?.addEventListener('click', () => {
+        if (planeArmor < 3 && credits >= 8) {
+          credits -= 8; planeArmor++;
+          localStorage.setItem('tiktoc_sky_credits', credits);
+          localStorage.setItem('tiktoc_plane_armor', planeArmor);
+          coinSound(); openLevelMenu('sky');
+        }
       });
     }
 
@@ -257,8 +336,11 @@
       document.body.style.alignItems = 'flex-start';
       score = 0;
       lives = levelConfig.lives;
+      if (planeArmor > 0) lives = Math.min(5, lives + planeArmor);
       fuel = 100;
       passengers = 0;
+      tuktukTime = 75 - currentLevel * 12;
+      tuktukCarrying = 0;
       elapsed = 0;
       spawnTimer = .55;
       invulnerable = 0;
@@ -269,6 +351,8 @@
       particles = [];
       bullets = [];
       fireTimer = 0;
+      boss = null;
+      studentSliding = false;
       gameState = 'playing';
       pauseBtn.textContent = 'إيقاف';
       rafId = requestAnimationFrame(loop);
@@ -320,7 +404,8 @@
       const item = { good, w: 38, h: 38, wobble: Math.random() * Math.PI * 2 };
       if (mode === 'student') {
         item.x = canvas.width + 12;
-        item.y = 500;
+        item.lane = Math.floor(Math.random() * lanes.length);
+        item.y = item.lane === 1 ? 470 : 486;
       } else if (mode === 'sky') {
         item.x = 28 + Math.random() * (canvas.width - 80);
         item.y = -48;
@@ -339,7 +424,7 @@
         a.y + a.h - pad > b.y + pad;
     }
     function changeLane(direction) {
-      if (gameState !== 'playing' || mode === 'sky' || mode === 'student') return;
+      if (gameState !== 'playing' || mode === 'sky') return;
       player.lane = Math.max(0, Math.min(lanes.length - 1, player.lane + direction));
       player.x = lanes[player.lane] - player.w / 2;
     }
@@ -362,35 +447,33 @@
           player.y = 470;
           player.vy = 0;
         }
+      } else if (mode === 'city') {
+        if (keys.ArrowUp || keys.w) citySpeed = Math.min(180, citySpeed + 55 * dt);
+        else if (keys.ArrowDown || keys.s) citySpeed = Math.max(0, citySpeed - 85 * dt);
+        else citySpeed = Math.max(35, citySpeed - 8 * dt);
+        if (keys.ArrowLeft || keys.a) player.x -= 180 * dt;
+        if (keys.ArrowRight || keys.d) player.x += 180 * dt;
+        player.x = Math.max(lanes[0] - 22, Math.min(lanes[2] - 22, player.x));
+        if (Math.floor(elapsed * 8) % 20 === 0) engineSound();
       }
     }
     function collide(item) {
       if (item.good) {
         score += 10;
+        if (mode === 'sky') {
+          credits++;
+          localStorage.setItem('tiktoc_sky_credits', String(credits));
+          coinSound();
+        }
         if (mode === 'city') fuel = Math.min(100, fuel + 28);
         if (mode === 'tuktuk') {
           passengers++;
-          if (passengers === 3) {
+          tuktukCarrying++;
+          coinSound();
+          if (tuktukCarrying >= 3) {
             score += 25;
-            passengers = 0;
-          }
-        }
-        function shoot() {
-          if (mode !== 'sky' || gameState !== 'playing') return;
-          bullets.push({
-            x: player.x + player.w / 2 - 3,
-            y: player.y - 8,
-            w: 6,
-            h: 16
-          });
-          for (let i = 0; i < 5; i++) {
-            particles.push({
-              x: player.x + player.w / 2,
-              y: player.y - 8,
-              vx: (Math.random() - .5) * 35,
-              vy: -70 - Math.random() * 40,
-              life: .25
-            });
+            tuktukCarrying = 0;
+            tuktukTime += 12;
           }
         }
         for (let i = 0; i < 8; i++) {
@@ -406,10 +489,39 @@
         }
       }
     }
+    function shoot() {
+      if (mode !== 'sky' || gameState !== 'playing') return;
+      const now = performance.now();
+      if (fireTimer && now - fireTimer < 180) return;
+      fireTimer = now;
+      const count = planePower >= 3 ? 3 : planePower >= 2 ? 2 : 1;
+      for (let i = 0; i < count; i++) {
+        bullets.push({
+          x: player.x + player.w / 2 - 3 + (i - (count - 1) / 2) * 12,
+          y: player.y - 8,
+          w: 6,
+          h: 16,
+          damage: planePower
+        });
+      }
+      tone(95, .05, 'square', .055);
+      setTimeout(() => tone(65, .04, 'sawtooth', .025), 25);
+    }
     function update(dt) {
       elapsed += dt;
       invulnerable = Math.max(0, invulnerable - dt);
-      roadOffset = (roadOffset + dt * (mode === 'student' ? 260 : 170 + score)) % 90;
+      if (mode === 'sky' && levelConfig.boss && !boss && score >= levelConfig.target * .55) {
+        boss = { x: 170, y: 150, w: 140, h: 82, hp: currentLevel === 2 ? 18 : 10, phase: 0 };
+        boom();
+      }
+      if (boss) {
+        boss.phase += dt;
+        boss.x = 170 + Math.sin(boss.phase * 1.25) * 120;
+        if (Math.random() < dt * .9) {
+          items.push({ good: false, x: boss.x + boss.w / 2 - 16, y: boss.y + boss.h, w: 32, h: 32, bossShot: true, wobble: 0 });
+        }
+      }
+      roadOffset = (roadOffset + dt * (mode === 'student' ? 260 : mode === 'city' ? 130 + citySpeed : 170 + score)) % 90;
       movePlayer(dt);
       if (mode === 'city') {
         fuel = Math.max(0, fuel - dt * 1.7);
@@ -417,6 +529,14 @@
           gameState = 'over';
           saveBest();
           pauseBtn.textContent = 'إيقاف';
+        }
+      }
+      if (mode === 'tuktuk') {
+        tuktukTime -= dt;
+        if (tuktukTime <= 0) {
+          tuktukTime = 0;
+          gameState = 'over';
+          saveBest();
         }
       }
       spawnTimer -= dt;
@@ -434,6 +554,22 @@
       if (mode === 'sky') {
         bullets.forEach(bullet => { bullet.y -= 520 * dt; });
         bullets = bullets.filter(bullet => bullet.y > -20);
+        if (boss) {
+          for (let b = bullets.length - 1; b >= 0; b--) {
+            if (overlaps(bullets[b], boss)) {
+              boss.hp -= bullets[b].damage || 1;
+              bullets.splice(b, 1);
+              boom();
+              if (boss.hp <= 0) {
+                score += 30;
+                credits += 10;
+                localStorage.setItem('tiktoc_sky_credits', String(credits));
+                boss = null;
+                coinSound();
+              }
+            }
+          }
+        }
         for (let b = bullets.length - 1; b >= 0; b--) {
           for (let i = items.length - 1; i >= 0; i--) {
             if (!items[i].good && overlaps(bullets[b], items[i])) {
@@ -462,7 +598,7 @@
           items.splice(i, 1);
         }
       }
-      if (gameState === 'playing' && score >= levelConfig.target) {
+      if (gameState === 'playing' && score >= levelConfig.target && (!boss || boss.hp <= 0)) {
         gameState = 'complete';
         saveBest();
         pauseBtn.textContent = 'إيقاف';
@@ -532,10 +668,22 @@
         ctx.beginPath();
         ctx.arc(65, 75, 28, 0, Math.PI * 2);
         ctx.fill();
+        ctx.fillStyle = '#1f2937';
+        roundedRect(360, 155, 24, 58, 7, '#1f2937');
+        ctx.fillStyle = elapsed % 6 < 4 ? '#22c55e' : '#ef4444';
+        ctx.beginPath();
+        ctx.arc(372, elapsed % 6 < 4 ? 179 : 196, 7, 0, Math.PI * 2);
+        ctx.fill();
       } else {
         ctx.fillStyle = '#f97316';
         ctx.beginPath();
         ctx.arc(58, 88, 23, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#111827';
+        roundedRect(360, 155, 24, 58, 7, '#111827');
+        ctx.fillStyle = elapsed % 8 < 5 ? '#22c55e' : '#ef4444';
+        ctx.beginPath();
+        ctx.arc(372, elapsed % 8 < 5 ? 179 : 196, 7, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -612,6 +760,17 @@
         ctx.fillStyle = '#e2e8f0';
         ctx.font = '12px system-ui';
         ctx.fillText(`الوقود ${Math.ceil(fuel)}%`, 240, 173);
+        ctx.fillStyle = '#fde68a';
+        ctx.font = '14px system-ui';
+        ctx.fillText(`سرعة ${Math.round(citySpeed)} كم/س — ⓘ فرامل: أسفل`, 240, 192);
+      }
+      if (mode === 'tuktuk') {
+        roundedRect(115, 148, 250, 10, 5, 'rgba(15,23,42,.65)');
+        const timeRatio = Math.max(0, tuktukTime / (75 - currentLevel * 12));
+        roundedRect(115, 148, 250 * timeRatio, 10, 5, timeRatio < .25 ? '#fb7185' : '#facc15');
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = '12px system-ui';
+        ctx.fillText(`الوقت ${Math.ceil(tuktukTime)}ث — حمل الركاب ${tuktukCarrying}/3`, 240, 173);
       }
     }
     function drawPlane(x, y, w, h) {
@@ -660,6 +819,35 @@
       ctx.stroke();
       ctx.restore();
     }
+    function drawBoss() {
+      if (!boss) return;
+      ctx.save();
+      ctx.translate(boss.x, boss.y);
+      ctx.fillStyle = '#7f1d1d';
+      ctx.strokeStyle = '#f87171';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(boss.w / 2, boss.h);
+      ctx.lineTo(boss.w * .82, boss.h * .48);
+      ctx.lineTo(boss.w, boss.h * .18);
+      ctx.lineTo(boss.w * .72, boss.h * .28);
+      ctx.lineTo(boss.w * .58, 0);
+      ctx.lineTo(boss.w * .42, 0);
+      ctx.lineTo(boss.w * .28, boss.h * .28);
+      ctx.lineTo(0, boss.h * .18);
+      ctx.lineTo(boss.w * .18, boss.h * .48);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(boss.w * .42, boss.h * .46, boss.w * .16, 8);
+      ctx.restore();
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(135, 118, 210, 10);
+      const hpRatio = Math.max(0, boss.hp / (currentLevel === 2 ? 18 : 10));
+      ctx.fillStyle = '#22c55e';
+      ctx.fillRect(135, 118, 210 * hpRatio, 10);
+    }
     function drawRunner(x, y, w, h) {
       ctx.save();
       ctx.translate(x, y);
@@ -698,6 +886,7 @@
       if (mode === 'sky') drawSky();
       else if (mode === 'student') drawStudentWorld();
       else drawRoad();
+      if (mode === 'sky') drawBoss();
       if (mode === 'student') {
         ctx.fillStyle = 'rgba(0,0,0,.18)';
         ctx.beginPath();
@@ -781,7 +970,18 @@
       pointerDown = true;
       canvas.setPointerCapture(event.pointerId);
       const pos = pointerPosition(event);
-      if (mode === 'student') jump();
+      if (mode === 'student') {
+        if (pos.y > 520) {
+          studentSliding = true;
+          player.h = 28;
+        }
+        else if (pos.y < 420) jump();
+        else {
+          const lane = pos.x < 205 ? 0 : pos.x > 275 ? 2 : 1;
+          player.lane = lane;
+          player.x = lanes[lane] - player.w / 2;
+        }
+      }
       else if (mode === 'sky') {
         player.x = Math.max(12, Math.min(canvas.width - player.w - 12, pos.x - player.w / 2));
         player.y = Math.max(72, Math.min(canvas.height - player.h - 22, pos.y - player.h / 2));
@@ -804,8 +1004,18 @@
         player.x = lanes[lane] - player.w / 2;
       }
     });
-    canvas.addEventListener('pointerup', () => { pointerDown = false; });
-    canvas.addEventListener('pointercancel', () => { pointerDown = false; });
+    canvas.addEventListener('pointerup', () => {
+      pointerDown = false;
+      if (mode === 'student') {
+        studentSliding = false;
+        player.h = 46;
+      }
+    });
+    canvas.addEventListener('pointercancel', () => {
+      pointerDown = false;
+      studentSliding = false;
+      if (mode === 'student') player.h = 46;
+    });
 
     window.addEventListener('keydown', event => {
       if (!['playing', 'paused'].includes(gameState)) return;
@@ -817,6 +1027,13 @@
       }
       keys[key] = true;
       if (mode === 'student' && (key === 'ArrowUp' || key === 'w' || key === ' ')) jump();
+      if (mode === 'student' && key === 'ArrowLeft') changeLane(-1);
+      if (mode === 'student' && key === 'ArrowRight') changeLane(1);
+      if (mode === 'student' && key === 'ArrowDown') {
+        studentSliding = true;
+        player.h = 28;
+        setTimeout(() => { studentSliding = false; player.h = 46; }, 700);
+      }
       if (mode === 'sky' && key === ' ') shoot();
       if (mode !== 'sky' && mode !== 'student' && key === 'ArrowLeft') changeLane(-1);
       if (mode !== 'sky' && mode !== 'student' && key === 'ArrowRight') changeLane(1);
