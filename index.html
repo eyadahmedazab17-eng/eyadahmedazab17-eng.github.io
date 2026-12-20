@@ -2,57 +2,80 @@
 <html lang="ar" dir="rtl">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>Tik Toc Arcade - تسجيل الدخول</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#060b16" />
+  <title>Tik Toc Arcade</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
-    body { background: #060b16; color: #f8fafc; min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 14px; }
-    .card { width: 100%; max-width: 440px; background: rgba(15,23,42,.94); border: 1px solid rgba(148,163,184,.25); border-radius: 20px; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,.65); }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; min-height: 100%; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #060b16; color: #f8fafc; display: flex; justify-content: center; align-items: center; padding: 14px; touch-action: manipulation; }
+    button, input { font: inherit; }
+    .card { width: 100%; max-width: 520px; background: rgba(15,23,42,.96); border: 1px solid rgba(148,163,184,.25); border-radius: 20px; padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,.65); }
     .hidden { display: none !important; }
-    h1 { font-size: 1.55rem; color: #38bdf8; margin-bottom: 6px; text-align: center; }
-    .subtitle { color: #cbd5e1; font-size: .9rem; line-height: 1.6; text-align: center; margin-bottom: 18px; }
+    h1 { margin: 0 0 6px; font-size: 1.55rem; color: #38bdf8; text-align: center; }
+    .subtitle { margin: 0 0 18px; color: #cbd5e1; font-size: .9rem; line-height: 1.6; text-align: center; }
     .form-group { display: flex; flex-direction: column; gap: 12px; }
-    label { display: block; font-size: .85rem; color: #94a3b8; font-weight: 700; margin-bottom: 5px; }
-    input { width: 100%; padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(148,163,184,.35); background: #090d16; color: #f8fafc; font-size: .95rem; outline: none; }
+    label { display: block; margin-bottom: 5px; font-size: .85rem; color: #94a3b8; font-weight: 700; }
+    input { width: 100%; padding: 11px 14px; border-radius: 12px; border: 1px solid rgba(148,163,184,.35); background: #090d16; color: #f8fafc; outline: none; }
     input:focus { border-color: #38bdf8; }
-    .err { color: #fca5a5; font-size: .82rem; min-height: 18px; text-align: center; }
-    .btn-primary { width: 100%; margin-top: 4px; background: #0ea5e9; color: #fff; border: none; padding: 12px 20px; border-radius: 12px; font-size: 1rem; font-weight: 800; cursor: pointer; }
-    .btn-primary:hover { background: #38bdf8; }
+    .err { min-height: 18px; color: #fca5a5; font-size: .82rem; text-align: center; }
+    .btn-primary { width: 100%; border: 0; border-radius: 12px; padding: 12px 20px; background: #0ea5e9; color: #fff; font-weight: 800; cursor: pointer; }
     .top-bar { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid rgba(148,163,184,.2); margin-bottom: 16px; }
-    .user-badge { font-weight: 800; font-size: .9rem; word-break: break-all; }
+    .user-badge { min-width: 0; font-weight: 800; font-size: .9rem; overflow-wrap: anywhere; }
     .user-badge span { color: #38bdf8; }
-    .btn-logout { background: rgba(239,68,68,.16); color: #fca5a5; border: 1px solid rgba(248,113,113,.35); padding: 7px 12px; border-radius: 10px; font-size: .82rem; font-weight: 700; cursor: pointer; flex-shrink: 0; }
+    .btn-logout { flex-shrink: 0; border: 1px solid rgba(248,113,113,.35); border-radius: 10px; padding: 7px 12px; background: rgba(239,68,68,.16); color: #fca5a5; font-size: .82rem; font-weight: 700; cursor: pointer; }
     .games-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-    .game-tile { background: #090d16; border: 1px solid rgba(148,163,184,.25); border-radius: 14px; padding: 14px 12px; text-align: center; cursor: pointer; transition: transform .12s ease, border-color .12s ease; }
-    .game-tile:hover { border-color: #38bdf8; transform: translateY(-2px); }
-    .game-icon { font-size: 1.7rem; margin-bottom: 6px; }
+    .game-tile { border: 1px solid rgba(148,163,184,.25); border-radius: 14px; padding: 14px 12px; background: #090d16; color: inherit; text-align: center; cursor: pointer; }
+    .game-tile:active { border-color: #38bdf8; transform: scale(.98); }
+    .game-icon { margin-bottom: 6px; font-size: 1.7rem; }
     .game-title { font-size: .92rem; font-weight: 800; }
-    .game-desc { font-size: .76rem; color: #94a3b8; margin-top: 4px; line-height: 1.4; }
-    .active-box { margin-top: 14px; background: rgba(14,165,233,.12); border: 1px solid rgba(56,189,248,.35); border-radius: 14px; padding: 12px; text-align: center; font-size: .88rem; color: #e0f2fe; }
-    .active-box strong { color: #38bdf8; }
+    .game-desc { margin-top: 4px; color: #94a3b8; font-size: .76rem; line-height: 1.4; }
+    #gameScreen { width: 100%; max-width: 520px; }
+    .game-header { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+    .game-header h2 { margin: 0; color: #38bdf8; font-size: 1.1rem; }
+    .game-actions { display: flex; gap: 6px; }
+    .small-btn { border: 1px solid rgba(148,163,184,.3); border-radius: 9px; padding: 7px 10px; background: #111827; color: #fff; cursor: pointer; }
+    #gameCanvas { width: 100%; height: auto; display: block; border: 2px solid rgba(56,189,248,.45); border-radius: 14px; background: #111827; touch-action: none; }
+    .game-help { margin-top: 8px; color: #94a3b8; text-align: center; font-size: .82rem; }
   </style>
 </head>
 <body>
   <div class="card" id="loginView">
     <h1>Tik Toc Arcade</h1>
-    <p class="subtitle">سجّل دخولك بإيميل تجريبي وباسورد للدخول إلى قائمة الألعاب.</p>
+    <p class="subtitle">سجّل دخولك بإيميل وباسورد للدخول إلى الألعاب.</p>
     <form class="form-group" id="loginForm">
-      <div><label for="emailInput">الإيميل (البريد الإلكتروني)</label><input type="email" id="emailInput" placeholder="pilot@example.com" required /></div>
-      <div><label for="passwordInput">الباسورد (كلمة المرور)</label><input type="password" id="passwordInput" placeholder="••••••••" minlength="4" required /></div>
+      <div><label for="emailInput">الإيميل</label><input type="email" id="emailInput" placeholder="name@example.com" autocomplete="email" required /></div>
+      <div><label for="passwordInput">الباسورد</label><input type="password" id="passwordInput" placeholder="••••••••" minlength="4" autocomplete="current-password" required /></div>
       <div class="err" id="errBox"></div>
       <button type="submit" class="btn-primary">تسجيل الدخول</button>
     </form>
   </div>
+
   <div class="card hidden" id="portalView">
-    <div class="top-bar"><div class="user-badge">الحساب: <span id="activeUserEmail"></span></div><button type="button" class="btn-logout" id="logoutBtn">تسجيل خروج</button></div>
-    <div class="games-grid">
-      <div class="game-tile" data-game="مقاتلة السماء (تحكم باللمس)"><div class="game-icon">✈️</div><div class="game-title">مقاتلة السماء</div><div class="game-desc">تحكم باللمس وضرب الطيارات المهاجمة</div></div>
-      <div class="game-tile" data-game="مدينة القيادة"><div class="game-icon">🏙️</div><div class="game-title">مدينة القيادة</div><div class="game-desc">شوارع وسيارات ومطاعم ومستشفيات</div></div>
-      <div class="game-tile" data-game="توك توك السريع"><div class="game-icon">🛺</div><div class="game-title">توك توك السريع</div><div class="game-desc">التقط الركاب ووصّلهم بأمان</div></div>
-      <div class="game-tile" data-game="الطالب والمنهج"><div class="game-icon">🎒</div><div class="game-title">الطالب والمنهج</div><div class="game-desc">اجري واقفز وتفادى العقبات</div></div>
+    <div class="top-bar">
+      <div class="user-badge">الحساب: <span id="activeUserEmail"></span></div>
+      <button type="button" class="btn-logout" id="logoutBtn">تسجيل خروج</button>
     </div>
-    <div class="active-box" id="selectedBox">اختر لعبة من القائمة أعلاه للبدء.</div>
+    <div class="games-grid">
+      <button type="button" class="game-tile" data-game="sky"><div class="game-icon">✈️</div><div class="game-title">مقاتلة السماء</div><div class="game-desc">تجنب الأعداء واجمع النجوم</div></button>
+      <button type="button" class="game-tile" data-game="city"><div class="game-icon">🏙️</div><div class="game-title">مدينة القيادة</div><div class="game-desc">اقُد السيارة وتجنب السيارات</div></button>
+      <button type="button" class="game-tile" data-game="tuktuk"><div class="game-icon">🛺</div><div class="game-title">توك توك السريع</div><div class="game-desc">اجمع الركاب وتجنب الحواجز</div></button>
+      <button type="button" class="game-tile" data-game="student"><div class="game-icon">🎒</div><div class="game-title">الطالب والمنهج</div><div class="game-desc">اقفز وتفادى العقبات</div></button>
+    </div>
   </div>
+
+  <div id="gameScreen" class="hidden">
+    <div class="game-header">
+      <h2 id="gameTitle"></h2>
+      <div class="game-actions">
+        <button type="button" class="small-btn" id="restartBtn">إعادة</button>
+        <button type="button" class="small-btn" id="backBtn">رجوع</button>
+      </div>
+    </div>
+    <canvas id="gameCanvas" width="480" height="600" aria-label="شاشة اللعبة"></canvas>
+    <div class="game-help" id="gameHelp">حرّك بإصبعك أو بمفاتيح الأسهم</div>
+  </div>
+
   <script>
     const STORAGE_KEY = 'tiktoc_arcade_session_v1';
     const loginView = document.getElementById('loginView');
@@ -63,7 +86,12 @@
     const errBox = document.getElementById('errBox');
     const activeUserEmail = document.getElementById('activeUserEmail');
     const logoutBtn = document.getElementById('logoutBtn');
-    const selectedBox = document.getElementById('selectedBox');
+    const gameScreen = document.getElementById('gameScreen');
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const gameTitle = document.getElementById('gameTitle');
+    const restartBtn = document.getElementById('restartBtn');
+    const backBtn = document.getElementById('backBtn');
 
     function showPortal(email) {
       activeUserEmail.textContent = email;
@@ -72,18 +100,18 @@
     }
     function showLogin() {
       portalView.classList.add('hidden');
+      gameScreen.classList.add('hidden');
       loginView.classList.remove('hidden');
       passwordInput.value = '';
       errBox.textContent = '';
     }
     const savedEmail = localStorage.getItem(STORAGE_KEY);
-    if (savedEmail) { emailInput.value = savedEmail; showPortal(savedEmail); }
+    if (savedEmail) showPortal(savedEmail);
 
-    loginForm.addEventListener('submit', (e) => {
-      e.preventEvent?.();
-      e.preventDefault();
+    loginForm.addEventListener('submit', (event) => {
+      event.preventDefault();
       const email = emailInput.value.trim();
-      const pass = passwordInput.value.trim();
+      const pass = passwordInput.value;
       if (!email.includes('@') || pass.length < 4) {
         errBox.textContent = 'أدخل إيميل صحيح وباسورد من 4 أحرف على الأقل.';
         return;
@@ -91,13 +119,195 @@
       localStorage.setItem(STORAGE_KEY, email);
       showPortal(email);
     });
-    logoutBtn.addEventListener('click', () => { localStorage.removeItem(STORAGE_KEY); showLogin(); });
-    document.querySelectorAll('.game-tile').forEach((tile) => {
-      tile.addEventListener('click', () => {
-        const g = tile.dataset.game;
-        selectedBox.innerHTML = `تم اختيار: <strong>${g}</strong> — جاهز لتشغيل اللعبة هنا.`;
-      });
+    logoutBtn.addEventListener('click', () => {
+      localStorage.removeItem(STORAGE_KEY);
+      stopGame();
+      showLogin();
     });
+
+    const names = {
+      sky: 'مقاتلة السماء',
+      city: 'مدينة القيادة',
+      tuktuk: 'توك توك السريع',
+      student: 'الطالب والمنهج'
+    };
+    let mode = 'sky';
+    let rafId = 0;
+    let running = false;
+    let score = 0;
+    let speed = 3;
+    let player = { x: 220, y: 520, w: 44, h: 44 };
+    let items = [];
+    let keys = {};
+    let lastSpawn = 0;
+    let groundY = 540;
+
+    function stopGame() {
+      running = false;
+      cancelAnimationFrame(rafId);
+      items = [];
+    }
+    function startGame(nextMode) {
+      mode = nextMode;
+      stopGame();
+      portalView.classList.add('hidden');
+      gameScreen.classList.remove('hidden');
+      gameTitle.textContent = names[mode];
+      document.body.style.alignItems = 'flex-start';
+      score = 0;
+      speed = mode === 'student' ? 4 : 3;
+      player = { x: 218, y: mode === 'student' ? groundY - 44 : 520, w: 44, h: 44, vy: 0 };
+      items = [];
+      running = true;
+      requestAnimationFrame(loop);
+    }
+    document.querySelectorAll('.game-tile').forEach(tile => {
+      tile.addEventListener('click', () => startGame(tile.dataset.game));
+    });
+    restartBtn.addEventListener('click', () => startGame(mode));
+    backBtn.addEventListener('click', () => {
+      stopGame();
+      gameScreen.classList.add('hidden');
+      portalView.classList.remove('hidden');
+      document.body.style.alignItems = 'center';
+    });
+
+    function spawn() {
+      const size = 34;
+      const good = Math.random() > (mode === 'student' ? .55 : .35);
+      const x = mode === 'student'
+        ? 480
+        : 20 + Math.random() * (480 - 40 - size);
+      const y = mode === 'student' ? groundY - size : 55;
+      items.push({ x, y, w: size, h: size, good, type: good ? 'good' : 'bad' });
+    }
+    function overlap(a, b) {
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+    function movePlayer() {
+      if (keys.ArrowLeft || keys.a) player.x -= 6;
+      if (keys.ArrowRight || keys.d) player.x += 6;
+      if (mode !== 'student') {
+        if (keys.ArrowUp || keys.w) player.y -= 6;
+        if (keys.ArrowDown || keys.s) player.y += 6;
+      }
+      player.x = Math.max(0, Math.min(canvas.width - player.w, player.x));
+      player.y = Math.max(35, Math.min(canvas.height - player.h - 8, player.y));
+    }
+    function drawWorld() {
+      ctx.fillStyle = mode === 'student' ? '#7dd3fc' : mode === 'city' ? '#1e293b' : '#172554';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      if (mode === 'student') {
+        ctx.fillStyle = '#22c55e';
+        ctx.fillRect(0, groundY, canvas.width, 60);
+      } else if (mode === 'city' || mode === 'tuktuk') {
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(150, 0, 180, canvas.height);
+        ctx.fillStyle = '#facc15';
+        for (let y = 20; y < canvas.height; y += 55) ctx.fillRect(238, y, 4, 28);
+      }
+    }
+    function drawPlayer() {
+      ctx.font = '40px system-ui';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const emoji = mode === 'sky' ? '✈️' : mode === 'city' ? '🚗' : mode === 'tuktuk' ? '🛺' : '🎒';
+      ctx.fillText(emoji, player.x + player.w / 2, player.y + player.h / 2);
+    }
+    function drawItems() {
+      ctx.font = '30px system-ui';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      items.forEach(item => {
+        const emoji = item.good
+          ? (mode === 'student' ? '📘' : mode === 'sky' ? '⭐' : mode === 'city' ? '⛽' : '👤')
+          : (mode === 'student' ? '🧱' : mode === 'sky' ? '🚁' : mode === 'city' ? '🚙' : '🚧');
+        ctx.fillText(emoji, item.x + item.w / 2, item.y + item.h / 2);
+      });
+    }
+    function loop(time) {
+      if (!running) return;
+      movePlayer();
+      if (!lastSpawn || time - lastSpawn > Math.max(300, 900 - score * 8)) {
+        spawn();
+        lastSpawn = time;
+      }
+      items.forEach(item => {
+        if (mode === 'student') item.x -= speed;
+        else item.y += speed;
+      });
+      items = items.filter(item => mode === 'student' ? item.x > -50 : item.y < canvas.height + 50);
+      if (mode === 'student') {
+        player.vy += .7;
+        player.y += player.vy;
+        if (player.y >= groundY - player.h) {
+          player.y = groundY - player.h;
+          player.vy = 0;
+        }
+      }
+      for (let i = items.length - 1; i >= 0; i--) {
+        if (overlap(player, items[i])) {
+          if (items[i].good) score++;
+          else {
+            running = false;
+          }
+          items.splice(i, 1);
+        }
+      }
+      speed += .002;
+      drawWorld();
+      drawPlayer();
+      drawItems();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 20px system-ui';
+      ctx.textAlign = 'right';
+      ctx.fillText(`النقاط: ${score}`, 460, 30);
+      if (!running) {
+        ctx.fillStyle = 'rgba(0,0,0,.72)';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 34px system-ui';
+        ctx.fillText('انتهت اللعبة', canvas.width / 2, 280);
+        ctx.font = '22px system-ui';
+        ctx.fillText(`نقاطك: ${score}`, canvas.width / 2, 320);
+        ctx.fillText('اضغط إعادة للمحاولة', canvas.width / 2, 355);
+        return;
+      }
+      rafId = requestAnimationFrame(loop);
+    }
+
+    window.addEventListener('keydown', (event) => {
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      keys[key] = true;
+      if (mode === 'student' && (key === 'ArrowUp' || key === 'w' || key === ' ') && player.y >= groundY - player.h) {
+        player.vy = -13;
+      }
+      if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) event.preventDefault();
+    });
+    window.addEventListener('keyup', (event) => {
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      keys[key] = false;
+    });
+
+    canvas.addEventListener('pointerdown', (event) => {
+      canvas.setPointerCapture(event.pointerId);
+      if (mode === 'student') {
+        if (player.y >= groundY - player.h) player.vy = -13;
+        return;
+      }
+      moveToPointer(event);
+    });
+    canvas.addEventListener('pointermove', (event) => {
+      if (event.buttons || event.pointerType === 'touch') moveToPointer(event);
+    });
+    function moveToPointer(event) {
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) * canvas.width / rect.width;
+      const y = (event.clientY - rect.top) * canvas.height / rect.height;
+      player.x = Math.max(0, Math.min(canvas.width - player.w, x - player.w / 2));
+      if (mode !== 'student') player.y = Math.max(35, Math.min(canvas.height - player.h - 8, y - player.h / 2));
+    }
   </script>
 </body>
 </html>
