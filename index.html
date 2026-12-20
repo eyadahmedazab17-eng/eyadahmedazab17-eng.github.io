@@ -37,6 +37,15 @@
     .small-btn { border: 1px solid rgba(148,163,184,.3); border-radius: 9px; padding: 7px 10px; background: #111827; color: #fff; cursor: pointer; }
     #gameCanvas { width: 100%; max-height: calc(100dvh - 118px); aspect-ratio: 3 / 4; display: block; border: 2px solid rgba(56,189,248,.45); border-radius: 14px; background: #111827; touch-action: none; }
     .game-help { margin-top: 8px; color: #94a3b8; text-align: center; font-size: .82rem; }
+    #levelMenu { width: 100%; min-height: 470px; border: 1px solid rgba(56,189,248,.25); border-radius: 16px; padding: 14px; background: linear-gradient(180deg, rgba(14,32,57,.98), rgba(8,15,28,.98)); }
+    .level-heading { margin: 2px 0 12px; color: #e2e8f0; text-align: center; font-size: 1rem; }
+    .level-list { display: grid; gap: 9px; }
+    .level-card { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 10px; width: 100%; border: 1px solid rgba(148,163,184,.28); border-radius: 13px; padding: 10px; background: #111827; color: #fff; text-align: right; cursor: pointer; }
+    .level-card:active { transform: scale(.985); border-color: #38bdf8; }
+    .level-number { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 12px; background: #0ea5e9; font-size: 1.25rem; font-weight: 900; }
+    .level-name { font-size: .94rem; font-weight: 900; }
+    .level-challenge { margin-top: 3px; color: #94a3b8; font-size: .74rem; line-height: 1.35; }
+    .level-go { color: #38bdf8; font-size: 1.2rem; }
     .game-tile:focus-visible, .small-btn:focus-visible, .btn-logout:focus-visible, .btn-primary:focus-visible { outline: 3px solid #facc15; outline-offset: 3px; }
   </style>
 </head>
@@ -74,6 +83,7 @@
         <button type="button" class="small-btn" id="backBtn">رجوع</button>
       </div>
     </div>
+    <div id="levelMenu" class="hidden"></div>
     <canvas id="gameCanvas" width="480" height="600" aria-label="شاشة اللعبة"></canvas>
     <div class="game-help" id="gameHelp"></div>
   </div>
@@ -93,6 +103,7 @@
     const ctx = canvas.getContext('2d');
     const gameTitle = document.getElementById('gameTitle');
     const gameHelp = document.getElementById('gameHelp');
+    const levelMenu = document.getElementById('levelMenu');
     const pauseBtn = document.getElementById('pauseBtn');
     const restartBtn = document.getElementById('restartBtn');
     const backBtn = document.getElementById('backBtn');
@@ -169,6 +180,67 @@
       keys = {};
       pointerDown = false;
     }
+    const levelSets = {
+      sky: [
+        { name: 'المستوى الهادئ', challenge: 'اجمع 30 نقطة وتفادى الاصطدام', target: 30, speed: .78, spawn: 1.08, lives: 3 },
+        { name: 'معركة الغروب', challenge: 'اجمع 60 نقطة والسرعة أعلى', target: 60, speed: 1.12, spawn: .92, lives: 3 },
+        { name: 'أسطول المقاتلات', challenge: 'أنجز تحدي 100 نقطة بدون خسارة ٣ قلوب', target: 100, speed: 1.42, spawn: .78, lives: 3 }
+      ],
+      student: [
+        { name: 'خطوة الفصل', challenge: 'اجمع 30 نقطة واقفز بثلاث عقبات', target: 30, speed: .82, spawn: 1.12, lives: 3 },
+        { name: 'سباق المدرسة', challenge: 'اجمع 60 نقطة وتفادى العقبات', target: 60, speed: 1.15, spawn: .92, lives: 3 },
+        { name: 'امتحان السرعة', challenge: 'أنجز 100 نقطة وبسرعة دروس متتالية', target: 100, speed: 1.48, spawn: .76, lives: 3 }
+      ],
+      city: [
+        { name: 'حي أول', challenge: 'وصل 50 نقطة مع الوقود مفتوح', target: 50, speed: .78, spawn: 1.12, lives: 3 },
+        { name: 'طريق القاهرة', challenge: 'اجمع وقودًا ووصل 100 نقطة', target: 100, speed: 1.12, spawn: .92, lives: 3 },
+        { name: 'سباق المحترفين', challenge: 'تحدي 150 نقطة وحافظ على الوقود', target: 150, speed: 1.42, spawn: .78, lives: 3 }
+      ],
+      tuktuk: [
+        { name: 'تجربة الشارع', challenge: 'اجمع 3 ركاب وأنجز 30 نقطة', target: 30, speed: .82, spawn: 1.12, lives: 3 },
+        { name: 'ساعة الزحام', challenge: 'يوصل 6 ركاب ويوصل 70 نقطة', target: 70, speed: 1.16, spawn: .92, lives: 3 },
+        { name: 'ميكانيكي بطل', challenge: 'تحدي صعب: 120 نقطة بدون تصادم', target: 120, speed: 1.45, spawn: .76, lives: 3 }
+      ]
+    };
+    let currentLevel = 0;
+    let levelConfig = levelSets.sky[0];
+
+    function openLevelMenu(nextMode) {
+      stopGame();
+      mode = nextMode;
+      portalView.classList.add('hidden');
+      gameScreen.classList.remove('hidden');
+      gameTitle.textContent = names[mode];
+      gameHelp.textContent = instructions[mode];
+      document.body.style.alignItems = 'flex-start';
+      canvas.classList.add('hidden');
+      gameHelp.classList.add('hidden');
+      levelMenu.classList.remove('hidden');
+      pauseBtn.classList.add('hidden');
+      restartBtn.classList.remove('hidden');
+      restartBtn.textContent = 'اختيار مرحلة';
+      levelMenu.innerHTML = `<h3 class="level-heading">اختر مرحلة — ${names[mode]}</h3><div class="level-list">${levelSets[mode].map((level, index) =>
+        `<button type="button" class="level-card" data-level="${index}">
+          <span class="level-number">${index + 1}</span>
+          <span><span class="level-name">${level.name}</span><span class="level-challenge">${level.challenge}</span></span>
+          <span class="level-go">←</span>
+        </button>`).join('')}</div>`;
+      levelMenu.querySelectorAll('.level-card').forEach(card => {
+        card.addEventListener('click', () => startLevel(Number(card.dataset.level)));
+      });
+    }
+
+    function startLevel(levelIndex) {
+      currentLevel = levelIndex;
+      levelConfig = levelSets[mode][levelIndex];
+      levelMenu.classList.add('hidden');
+      canvas.classList.remove('hidden');
+      gameHelp.classList.remove('hidden');
+      pauseBtn.classList.remove('hidden');
+      restartBtn.textContent = 'إعادة';
+      startGame(mode);
+    }
+
     function startGame(nextMode) {
       stopGame();
       mode = nextMode;
@@ -178,7 +250,7 @@
       gameHelp.textContent = instructions[mode];
       document.body.style.alignItems = 'flex-start';
       score = 0;
-      lives = 3;
+      lives = levelConfig.lives;
       fuel = 100;
       passengers = 0;
       elapsed = 0;
@@ -194,12 +266,20 @@
       rafId = requestAnimationFrame(loop);
     }
     document.querySelectorAll('.game-tile').forEach(tile => {
-      tile.addEventListener('click', () => startGame(tile.dataset.game));
+      tile.addEventListener('click', () => openLevelMenu(tile.dataset.game));
     });
-    restartBtn.addEventListener('click', () => startGame(mode));
+    restartBtn.addEventListener('click', () => {
+      if (!levelMenu.classList.contains('hidden')) openLevelMenu(mode);
+      else if (gameState === 'complete' && currentLevel < levelSets[mode].length - 1) startLevel(currentLevel + 1);
+      else startLevel(currentLevel);
+    });
     backBtn.addEventListener('click', () => {
       stopGame();
       gameScreen.classList.add('hidden');
+      levelMenu.classList.add('hidden');
+      canvas.classList.remove('hidden');
+      gameHelp.classList.remove('hidden');
+      pauseBtn.classList.remove('hidden');
       portalView.classList.remove('hidden');
       document.body.style.alignItems = 'center';
     });
@@ -312,9 +392,10 @@
       spawnTimer -= dt;
       if (spawnTimer <= 0) {
         spawnItem();
-        spawnTimer = Math.max(.48, 1.05 - elapsed * .008);
+        spawnTimer = Math.max(.42, (1.05 - elapsed * .008) * levelConfig.spawn);
       }
-      const speed = (mode === 'student' ? 285 : 210) + Math.min(score * 1.4, 170);
+      const baseSpeed = mode === 'student' ? 285 : 210;
+      const speed = (baseSpeed + Math.min(score * 1.4, 170)) * levelConfig.speed;
       items.forEach(item => {
         item.wobble += dt * 4;
         if (mode === 'student') item.x -= speed * dt;
@@ -327,6 +408,11 @@
           collide(item);
           items.splice(i, 1);
         }
+      }
+      if (gameState === 'playing' && score >= levelConfig.target) {
+        gameState = 'complete';
+        saveBest();
+        pauseBtn.textContent = 'إيقاف';
       }
       particles.forEach(p => {
         p.x += p.vx * dt;
@@ -447,6 +533,10 @@
       ctx.textAlign = 'left';
       ctx.fillStyle = '#fde68a';
       ctx.fillText(`أفضل ${Math.max(score, bestScore())}`, 30, 39);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.font = '12px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText(`المرحلة ${currentLevel + 1}: ${levelConfig.name}`, 240, 70);
       ctx.font = '22px system-ui';
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fb7185';
@@ -458,10 +548,10 @@
       ctx.font = '13px system-ui';
       ctx.textAlign = 'center';
       const objective = mode === 'city'
-        ? 'اجمع الوقود لتكمل الطريق'
+        ? `تحدي المرحلة: ${score}/${levelConfig.target} نقطة — اجمع الوقود`
         : mode === 'tuktuk'
-          ? `الركاب: ${passengers}/3 — 3 ركاب = مكافأة`
-          : score >= 100 ? 'المهمة اكتملت! استمر وحطّم رقمك' : 'المهمة: اجمع 100 نقطة';
+          ? `الركاب: ${passengers}/3 — التحدي: ${score}/${levelConfig.target}`
+          : `تحدي المرحلة: ${score}/${levelConfig.target} نقطة`;
       ctx.fillText(objective, 240, 132);
       if (mode === 'city') {
         roundedRect(115, 148, 250, 10, 5, 'rgba(15,23,42,.65)');
@@ -497,18 +587,18 @@
         drawEmoji(heroes[mode], player.x + player.w / 2, player.y + player.h / 2, mode === 'sky' ? 43 : 42);
       }
       drawHud();
-      if (gameState === 'paused' || gameState === 'over') {
+      if (gameState === 'paused' || gameState === 'over' || gameState === 'complete') {
         ctx.fillStyle = 'rgba(2,6,23,.76)';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = '#fff';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = 'bold 34px system-ui';
-        ctx.fillText(gameState === 'paused' ? 'اللعبة متوقفة' : 'انتهت اللعبة', 240, 260);
+        ctx.fillText(gameState === 'paused' ? 'اللعبة متوقفة' : gameState === 'complete' ? 'تمت المرحلة! 🎉' : 'انتهت اللعبة', 240, 260);
         ctx.font = '22px system-ui';
         ctx.fillText(`نتيجتك: ${score}`, 240, 310);
         ctx.font = '18px system-ui';
-        ctx.fillText(gameState === 'paused' ? 'اضغط استمرار للرجوع' : `أفضل نتيجة: ${bestScore()}`, 240, 350);
+        ctx.fillText(gameState === 'paused' ? 'اضغط استمرار للرجوع' : gameState === 'complete' ? `اضغط إعادة للمرحلة التالية أو للمحاولة` : `أفضل نتيجة: ${bestScore()}`, 240, 350);
       }
     }
     function loop(time) {

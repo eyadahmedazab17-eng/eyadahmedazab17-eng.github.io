@@ -4,9 +4,9 @@ Arabic, mobile-friendly mini-game arcade published with GitHub Pages.
 
 ## Games
 
-- **مقاتلة السماء:** steer with touch or arrow keys, collect stars, and avoid enemy aircraft.
-- **مدينة القيادة:** change lanes, collect fuel, and avoid traffic. The run ends when the tank is empty or all hearts are lost.
-- **توك توك السريع:** collect three passengers for a delivery bonus while dodging road barriers.
-- **الطالب والمنهج:** tap the screen or press Up/Space to jump, collect books, and avoid obstacles.
+- **مقاتلة السماء:** ثلاث مراحل وتحديات نقاط متدرجة مع تحكم باللمس أو الأسهم.
+- **مدينة القيادة:** قائمة مراحل، تحديات وقود ومسافات، وتفادي حركة المرور.
+- **توك توك السريع:** ثلاث مراحل، ركاب إضافيون، وحواجز متزايدة الصعوبة.
+- **الطالب والمنهج:** ثلاث مراحل من القفز والكتب والعقبات مع تحديات نقاط متدرجة.
 
 All games include three hearts, a saved high score on the current device, pause, and restart controls. No game progress or login details are sent to a server.
