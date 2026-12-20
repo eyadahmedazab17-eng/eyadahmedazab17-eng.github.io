@@ -79,6 +79,7 @@
       <h2 id="gameTitle"></h2>
       <div class="game-actions">
         <button type="button" class="small-btn" id="pauseBtn">إيقاف</button>
+        <button type="button" class="small-btn hidden" id="fireBtn">نار 🔥</button>
         <button type="button" class="small-btn" id="restartBtn">إعادة</button>
         <button type="button" class="small-btn" id="backBtn">رجوع</button>
       </div>
@@ -105,6 +106,7 @@
     const gameHelp = document.getElementById('gameHelp');
     const levelMenu = document.getElementById('levelMenu');
     const pauseBtn = document.getElementById('pauseBtn');
+    const fireBtn = document.getElementById('fireBtn');
     const restartBtn = document.getElementById('restartBtn');
     const backBtn = document.getElementById('backBtn');
     const lanes = [174, 240, 306];
@@ -137,6 +139,8 @@
     let player = { x: 218, y: 500, w: 44, h: 46, lane: 1, vy: 0 };
     let items = [];
     let particles = [];
+    let bullets = [];
+    let fireTimer = 0;
     let keys = {};
     let pointerDown = false;
     let lastFrame = 0;
@@ -217,6 +221,7 @@
       gameHelp.classList.add('hidden');
       levelMenu.classList.remove('hidden');
       pauseBtn.classList.add('hidden');
+      fireBtn.classList.add('hidden');
       restartBtn.classList.remove('hidden');
       restartBtn.textContent = 'اختيار مرحلة';
       levelMenu.innerHTML = `<h3 class="level-heading">اختر مرحلة — ${names[mode]}</h3><div class="level-list">${levelSets[mode].map((level, index) =>
@@ -237,6 +242,7 @@
       canvas.classList.remove('hidden');
       gameHelp.classList.remove('hidden');
       pauseBtn.classList.remove('hidden');
+      fireBtn.classList.toggle('hidden', mode !== 'sky');
       restartBtn.textContent = 'إعادة';
       startGame(mode);
     }
@@ -261,6 +267,8 @@
       player = { x: mode === 'sky' ? 218 : lanes[1] - 22, y: mode === 'student' ? 470 : 500, w: 44, h: 46, lane: 1, vy: 0 };
       items = [];
       particles = [];
+      bullets = [];
+      fireTimer = 0;
       gameState = 'playing';
       pauseBtn.textContent = 'إيقاف';
       rafId = requestAnimationFrame(loop);
@@ -284,6 +292,10 @@
       document.body.style.alignItems = 'center';
     });
     pauseBtn.addEventListener('click', togglePause);
+    fireBtn.addEventListener('pointerdown', event => {
+      event.preventDefault();
+      shoot();
+    });
 
     function togglePause() {
       if (gameState === 'playing') {
@@ -363,6 +375,24 @@
             passengers = 0;
           }
         }
+        function shoot() {
+          if (mode !== 'sky' || gameState !== 'playing') return;
+          bullets.push({
+            x: player.x + player.w / 2 - 3,
+            y: player.y - 8,
+            w: 6,
+            h: 16
+          });
+          for (let i = 0; i < 5; i++) {
+            particles.push({
+              x: player.x + player.w / 2,
+              y: player.y - 8,
+              vx: (Math.random() - .5) * 35,
+              vy: -70 - Math.random() * 40,
+              life: .25
+            });
+          }
+        }
         for (let i = 0; i < 8; i++) {
           particles.push({ x: item.x + item.w / 2, y: item.y + item.h / 2, vx: (Math.random() - .5) * 150, vy: (Math.random() - .7) * 150, life: .55 });
         }
@@ -401,6 +431,29 @@
         if (mode === 'student') item.x -= speed * dt;
         else item.y += speed * dt;
       });
+      if (mode === 'sky') {
+        bullets.forEach(bullet => { bullet.y -= 520 * dt; });
+        bullets = bullets.filter(bullet => bullet.y > -20);
+        for (let b = bullets.length - 1; b >= 0; b--) {
+          for (let i = items.length - 1; i >= 0; i--) {
+            if (!items[i].good && overlaps(bullets[b], items[i])) {
+              score += 5;
+              for (let p = 0; p < 10; p++) {
+                particles.push({
+                  x: items[i].x + items[i].w / 2,
+                  y: items[i].y + items[i].h / 2,
+                  vx: (Math.random() - .5) * 220,
+                  vy: (Math.random() - .5) * 220,
+                  life: .4
+                });
+              }
+              items.splice(i, 1);
+              bullets.splice(b, 1);
+              break;
+            }
+          }
+        }
+      }
       items = items.filter(item => mode === 'student' ? item.x > -60 : item.y < canvas.height + 50);
       for (let i = items.length - 1; i >= 0; i--) {
         const item = items[i];
@@ -561,6 +614,86 @@
         ctx.fillText(`الوقود ${Math.ceil(fuel)}%`, 240, 173);
       }
     }
+    function drawPlane(x, y, w, h) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = '#38bdf8';
+      ctx.strokeStyle = '#bae6fd';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 0);
+      ctx.lineTo(w * .72, h * .58);
+      ctx.lineTo(w * .88, h * .72);
+      ctx.lineTo(w * .88, h);
+      ctx.lineTo(w * .58, h * .82);
+      ctx.lineTo(w * .42, h * .82);
+      ctx.lineTo(w * .12, h);
+      ctx.lineTo(w * .12, h * .72);
+      ctx.lineTo(w * .28, h * .58);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(w / 2, h * .46, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    function drawEnemy(x, y, w, h) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.fillStyle = '#ef4444';
+      ctx.strokeStyle = '#fecaca';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(w / 2, h);
+      ctx.lineTo(w * .28, h * .42);
+      ctx.lineTo(0, h * .26);
+      ctx.lineTo(w * .12, h * .12);
+      ctx.lineTo(w * .42, h * .28);
+      ctx.lineTo(w * .58, h * .28);
+      ctx.lineTo(w * .88, h * .12);
+      ctx.lineTo(w, h * .26);
+      ctx.lineTo(w * .72, h * .42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    function drawRunner(x, y, w, h) {
+      ctx.save();
+      ctx.translate(x, y);
+      const stride = Math.sin(elapsed * 11) * 7;
+      ctx.strokeStyle = '#1e293b';
+      ctx.fillStyle = '#0ea5e9';
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(w * .48, h * .5);
+      ctx.lineTo(w * .35, h * .72);
+      ctx.lineTo(w * .23 + stride, h * .95);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(w * .48, h * .5);
+      ctx.lineTo(w * .62, h * .72);
+      ctx.lineTo(w * .74 - stride, h * .95);
+      ctx.stroke();
+      ctx.fillStyle = '#f97316';
+      ctx.beginPath();
+      ctx.arc(w * .48, h * .32, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#38bdf8';
+      roundedRect(w * .31, h * .38, w * .38, h * .28, 7, '#38bdf8');
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(w * .38, h * .43);
+      ctx.lineTo(w * .17, h * .58);
+      ctx.moveTo(w * .68, h * .43);
+      ctx.lineTo(w * .82, h * .56);
+      ctx.stroke();
+      ctx.restore();
+    }
     function drawScene() {
       if (mode === 'sky') drawSky();
       else if (mode === 'student') drawStudentWorld();
@@ -573,8 +706,30 @@
       }
       items.forEach(item => {
         const centerX = mode === 'student' ? item.x + item.w / 2 : item.x + item.w / 2 + Math.sin(item.wobble) * 3;
-        drawEmoji(item.good ? rewards[mode] : hazards[mode], centerX, item.y + item.h / 2, 34);
+        if (mode === 'sky' && !item.good) {
+          drawEnemy(item.x, item.y, item.w, item.h);
+        } else if (mode === 'student' && !item.good) {
+          ctx.fillStyle = '#64748b';
+          ctx.beginPath();
+          ctx.moveTo(item.x + 4, item.y + item.h);
+          ctx.lineTo(item.x + 10, item.y + 8);
+          ctx.lineTo(item.x + item.w * .62, item.y);
+          ctx.lineTo(item.x + item.w - 2, item.y + item.h);
+          ctx.closePath();
+          ctx.fill();
+        } else {
+          drawEmoji(item.good ? rewards[mode] : hazards[mode], centerX, item.y + item.h / 2, 34);
+        }
       });
+      if (mode === 'sky') {
+        bullets.forEach(bullet => {
+          ctx.fillStyle = '#fde047';
+          ctx.shadowColor = '#facc15';
+          ctx.shadowBlur = 12;
+          ctx.fillRect(bullet.x, bullet.y, bullet.w, bullet.h);
+          ctx.shadowBlur = 0;
+        });
+      }
       particles.forEach(p => {
         ctx.globalAlpha = Math.max(0, p.life / .55);
         ctx.fillStyle = '#fde047';
@@ -584,7 +739,13 @@
         ctx.globalAlpha = 1;
       });
       if (invulnerable <= 0 || Math.floor(elapsed * 14) % 2 === 0) {
-        drawEmoji(heroes[mode], player.x + player.w / 2, player.y + player.h / 2, mode === 'sky' ? 43 : 42);
+        if (mode === 'sky') {
+          drawPlane(player.x, player.y, player.w, player.h);
+        } else if (mode === 'student') {
+          drawRunner(player.x, player.y, player.w, player.h);
+        } else {
+          drawEmoji(heroes[mode], player.x + player.w / 2, player.y + player.h / 2, 42);
+        }
       }
       drawHud();
       if (gameState === 'paused' || gameState === 'over' || gameState === 'complete') {
@@ -624,6 +785,7 @@
       else if (mode === 'sky') {
         player.x = Math.max(12, Math.min(canvas.width - player.w - 12, pos.x - player.w / 2));
         player.y = Math.max(72, Math.min(canvas.height - player.h - 22, pos.y - player.h / 2));
+        shoot();
       } else {
         const lane = pos.x < 205 ? 0 : pos.x > 275 ? 2 : 1;
         player.lane = lane;
@@ -655,6 +817,7 @@
       }
       keys[key] = true;
       if (mode === 'student' && (key === 'ArrowUp' || key === 'w' || key === ' ')) jump();
+      if (mode === 'sky' && key === ' ') shoot();
       if (mode !== 'sky' && mode !== 'student' && key === 'ArrowLeft') changeLane(-1);
       if (mode !== 'sky' && mode !== 'student' && key === 'ArrowRight') changeLane(1);
       if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(event.key)) event.preventDefault();
