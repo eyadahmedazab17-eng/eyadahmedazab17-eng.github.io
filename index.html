@@ -50,9 +50,10 @@
     .level-name { font-size: .94rem; font-weight: 900; }
     .level-challenge { margin-top: 3px; color: #94a3b8; font-size: .74rem; line-height: 1.35; }
     .level-go { color: #38bdf8; font-size: 1.2rem; }
-    #driveControls { display: grid; grid-template-columns: repeat(3, 58px); justify-content: center; gap: 7px; margin: 10px auto 0; touch-action: none; }
-    #driveControls button { height: 48px; border: 1px solid rgba(56,189,248,.45); border-radius: 12px; background: #102033; color: #fff; font-size: 1.25rem; font-weight: 900; touch-action: none; }
+    #driveControls { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 8px auto 0; touch-action: none; }
+    #driveControls button { min-width: 0; height: 44px; border: 1px solid rgba(56,189,248,.45); border-radius: 11px; background: #102033; color: #fff; font-size: .82rem; font-weight: 900; touch-action: none; }
     #driveControls button:active { background: #0ea5e9; }
+    #gameScreen.adventure-screen #gameCanvas { max-height: calc(100dvh - 270px); }
     .game-tile:focus-visible, .small-btn:focus-visible, .btn-logout:focus-visible, .btn-primary:focus-visible { outline: 3px solid #facc15; outline-offset: 3px; }
   </style>
 </head>
@@ -94,10 +95,13 @@
     </div>
     <div id="levelMenu" class="hidden"></div>
     <div id="driveControls" class="hidden" aria-label="أزرار قيادة المدينة">
-      <button type="button" data-drive="ArrowUp" aria-label="تسارع">▲</button>
-      <button type="button" data-drive="ArrowDown" aria-label="فرامل">▼</button>
-      <button type="button" data-drive="ArrowLeft" aria-label="يسار">◀</button>
-      <button type="button" data-drive="ArrowRight" aria-label="يمين">▶</button>
+      <button type="button" data-drive="ArrowUp" aria-label="بنزين">بنزين ▲</button>
+      <button type="button" data-drive="ArrowDown" aria-label="فرامل">فرامل ▼</button>
+      <button type="button" data-drive="ArrowLeft" aria-label="لف شمال">◀ شمال</button>
+      <button type="button" data-drive="ArrowRight" aria-label="لف يمين">يمين ▶</button>
+      <button type="button" data-action="vehicle">انزل/اركب</button>
+      <button type="button" data-action="interact">تفاعل</button>
+      <button type="button" data-action="weapon">دفاع 🫧</button>
     </div>
     <canvas id="gameCanvas" width="480" height="600" aria-label="شاشة اللعبة"></canvas>
     <div class="game-help" id="gameHelp"></div>
@@ -181,10 +185,15 @@
       time: 90,
       delivered: 0,
       cash: 0,
+      ammo: 12,
+      inCar: true,
+      vehicle: { x: 38, y: 38, angle: 0 },
+      interior: null,
       buildings: [],
       traffic: [],
       checkpoints: [],
-      chase: null
+      chase: null,
+      shots: []
     };
 
     function ensureAudio() {
@@ -234,6 +243,9 @@
         // Foreign-style electronic pop loop (original synthesized melody).
         notes = [261.63, 329.63, 392, 523.25, 392, 329.63, 293.66, 349.23];
         interval = 260;
+      } else if (track === 'adventure') {
+        notes = [130.81, 196, 233.08, 196, 155.56, 233.08, 261.63, 196];
+        interval = 210;
       } else if (track === 'tuktuk') {
         // Fast Arabic-pop rhythm inspired by the requested entrance style.
         notes = [196, 196, 233.08, 196, 174.61, 196, 233.08, 261.63];
@@ -337,6 +349,7 @@
       mode = nextMode;
       portalView.classList.add('hidden');
       gameScreen.classList.remove('hidden');
+      gameScreen.classList.toggle('adventure-screen', mode === 'adventure');
       gameTitle.textContent = names[mode];
       gameHelp.textContent = instructions[mode];
       document.body.style.alignItems = 'flex-start';
@@ -434,6 +447,11 @@
       adventure.time = levelConfig.time;
       adventure.delivered = 0;
       adventure.cash = 0;
+      adventure.ammo = 12;
+      adventure.inCar = true;
+      adventure.vehicle = { x: 38, y: 38, angle: 0 };
+      adventure.interior = null;
+      adventure.shots = [];
       adventure.chase = null;
       adventure.buildings = [];
       adventure.traffic = [];
@@ -442,8 +460,14 @@
         for (let column = 0; column < 5; column++) {
           const x = column * 300 + 70;
           const y = row * 300 + 70;
-          adventure.buildings.push({ x, y, w: 92, h: 112, color: ['#475569', '#52525b', '#57534e', '#3f6212'][(row + column) % 4] });
-          adventure.buildings.push({ x: x + 110, y: y + 32, w: 74, h: 138, color: ['#334155', '#4b5563', '#3f3f46'][(row * 2 + column) % 3] });
+          adventure.buildings.push({
+            x, y, w: 92, h: 112, type: (row + column) % 2 ? 'shop' : 'home',
+            color: ['#475569', '#52525b', '#57534e', '#3f6212'][(row + column) % 4]
+          });
+          adventure.buildings.push({
+            x: x + 110, y: y + 32, w: 74, h: 138, type: (row + column) % 2 ? 'home' : 'shop',
+            color: ['#334155', '#4b5563', '#3f3f46'][(row * 2 + column) % 3]
+          });
         }
       }
       for (let i = 0; i < 10; i++) {
@@ -453,7 +477,9 @@
           y: road + (Math.random() > .5 ? -28 : 28),
           angle: Math.random() > .5 ? 0 : Math.PI,
           speed: 45 + Math.random() * 45,
-          color: ['#f97316', '#38bdf8', '#eab308', '#a78bfa'][i % 4]
+          color: i === 0 ? '#f8fafc' : ['#f97316', '#38bdf8', '#eab308', '#a78bfa'][i % 4],
+          police: i === 0,
+          stunned: 0
         });
       }
       for (let i = 0; i < levelConfig.deliveries; i++) {
@@ -461,17 +487,90 @@
         const gy = 38 + ((i * 3 + 2) % 5) * 300;
         adventure.checkpoints.push({ x: gx, y: gy });
       }
+      updateAdventureButtonLabels();
     }
 
     function adventureBlocked(x, y) {
-      const radius = 15;
+      const radius = adventure.inCar ? 15 : 8;
       return x < radius || y < radius || x > adventure.worldSize - radius || y > adventure.worldSize - radius ||
         adventure.buildings.some(building =>
           x + radius > building.x && x - radius < building.x + building.w &&
           y + radius > building.y && y - radius < building.y + building.h);
     }
 
+    function toggleAdventureVehicle() {
+      if (mode !== 'adventure' || gameState !== 'playing' || adventure.interior) return;
+      if (adventure.inCar) {
+        adventure.inCar = false;
+        adventure.vehicle = { x: adventure.x, y: adventure.y, angle: adventure.angle };
+        adventure.x += Math.cos(adventure.angle + Math.PI / 2) * 28;
+        adventure.y += Math.sin(adventure.angle + Math.PI / 2) * 28;
+        adventure.speed = 0;
+        if (adventureBlocked(adventure.x, adventure.y)) {
+          adventure.x = adventure.vehicle.x - Math.cos(adventure.angle + Math.PI / 2) * 28;
+          adventure.y = adventure.vehicle.y - Math.sin(adventure.angle + Math.PI / 2) * 28;
+        }
+      } else if (Math.hypot(adventure.vehicle.x - adventure.x, adventure.vehicle.y - adventure.y) < 70) {
+        adventure.inCar = true;
+        adventure.x = adventure.vehicle.x;
+        adventure.y = adventure.vehicle.y;
+        adventure.angle = adventure.vehicle.angle;
+      }
+      updateAdventureButtonLabels();
+    }
+
+    function adventureInteract() {
+      if (mode !== 'adventure' || gameState !== 'playing') return;
+      if (adventure.interior) {
+        if (!adventure.interior.rewarded) {
+          adventure.cash += adventure.interior.type === 'shop' ? 20 : 10;
+          adventure.interior.rewarded = true;
+          coinSound();
+        }
+        adventure.interior = null;
+        updateAdventureButtonLabels();
+        return;
+      }
+      if (adventure.inCar) return;
+      const building = adventure.buildings.find(candidate => {
+        const doorX = candidate.x + candidate.w / 2;
+        const doorY = candidate.y + candidate.h + 12;
+        return Math.hypot(doorX - adventure.x, doorY - adventure.y) < 36;
+      });
+      if (building) {
+        adventure.interior = { type: building.type, rewarded: false };
+        adventure.speed = 0;
+        updateAdventureButtonLabels();
+      }
+    }
+
+    function updateAdventureButtonLabels() {
+      const vehicleButton = driveControls.querySelector('[data-action="vehicle"]');
+      const interactButton = driveControls.querySelector('[data-action="interact"]');
+      if (vehicleButton) vehicleButton.textContent = adventure.inCar ? 'انزل من العربية' : 'اركب العربية';
+      if (interactButton) {
+        interactButton.textContent = adventure.interior
+          ? 'اخرج / هدية'
+          : adventure.inCar ? 'تفاعل' : 'ادخل / تفاعل';
+      }
+    }
+
+    function fireAdventureWeapon() {
+      if (mode !== 'adventure' || gameState !== 'playing' || adventure.inCar || adventure.interior || adventure.ammo <= 0) return;
+      adventure.ammo--;
+      adventure.shots.push({
+        x: adventure.x,
+        y: adventure.y,
+        vx: Math.cos(adventure.angle) * 360,
+        vy: Math.sin(adventure.angle) * 360,
+        life: 1.1
+      });
+      tone(420, .045, 'triangle', .025);
+      setTimeout(() => tone(250, .06, 'sine', .02), 25);
+    }
+
     function updateAdventure(dt) {
+      if (adventure.interior) return;
       adventure.time -= dt;
       if (adventure.time <= 0) {
         adventure.time = 0;
@@ -479,25 +578,61 @@
         saveBest();
         return;
       }
-      if (keys.ArrowUp || keys.w) adventure.speed = Math.min(190, adventure.speed + 130 * dt);
-      else if (keys.ArrowDown || keys.s) adventure.speed = Math.max(-65, adventure.speed - 170 * dt);
-      else adventure.speed *= Math.pow(.92, dt * 30);
-
-      const steering = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
-      if (Math.abs(adventure.speed) > 5) {
-        adventure.angle += steering * dt * 2.5 * Math.min(1, Math.abs(adventure.speed) / 55) * Math.sign(adventure.speed);
-      }
-      const nextX = adventure.x + Math.cos(adventure.angle) * adventure.speed * dt;
-      const nextY = adventure.y + Math.sin(adventure.angle) * adventure.speed * dt;
-      if (!adventureBlocked(nextX, nextY)) {
-        adventure.x = nextX;
-        adventure.y = nextY;
+      if (adventure.inCar) {
+        if (keys.ArrowUp || keys.w) adventure.speed = Math.min(190, adventure.speed + 130 * dt);
+        else if (keys.ArrowDown || keys.s) adventure.speed = Math.max(-65, adventure.speed - 170 * dt);
+        else adventure.speed *= Math.pow(.92, dt * 30);
+        const steering = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
+        if (Math.abs(adventure.speed) > 5) {
+          adventure.angle += steering * dt * 2.5 * Math.min(1, Math.abs(adventure.speed) / 55) * Math.sign(adventure.speed);
+        }
+        const nextX = adventure.x + Math.cos(adventure.angle) * adventure.speed * dt;
+        const nextY = adventure.y + Math.sin(adventure.angle) * adventure.speed * dt;
+        if (!adventureBlocked(nextX, nextY)) {
+          adventure.x = nextX;
+          adventure.y = nextY;
+          adventure.vehicle = { x: adventure.x, y: adventure.y, angle: adventure.angle };
+        } else {
+          adventure.speed *= -.22;
+          tone(90, .08, 'square', .04);
+        }
       } else {
-        adventure.speed *= -.22;
-        tone(90, .08, 'square', .04);
+        const dx = (keys.ArrowRight || keys.d ? 1 : 0) - (keys.ArrowLeft || keys.a ? 1 : 0);
+        const dy = (keys.ArrowDown || keys.s ? 1 : 0) - (keys.ArrowUp || keys.w ? 1 : 0);
+        if (dx || dy) {
+          const length = Math.hypot(dx, dy);
+          const nextX = adventure.x + dx / length * 105 * dt;
+          const nextY = adventure.y + dy / length * 105 * dt;
+          adventure.angle = Math.atan2(dy, dx);
+          if (!adventureBlocked(nextX, nextY)) {
+            adventure.x = nextX;
+            adventure.y = nextY;
+          }
+        }
       }
 
+      adventure.shots.forEach(shot => {
+        shot.x += shot.vx * dt;
+        shot.y += shot.vy * dt;
+        shot.life -= dt;
+        if (adventure.chase && Math.hypot(shot.x - adventure.chase.x, shot.y - adventure.chase.y) < 24) {
+          adventure.chase.stunned = 2.5;
+          shot.life = 0;
+          boom();
+        }
+        const patrol = adventure.traffic.find(car => car.police && Math.hypot(shot.x - car.x, shot.y - car.y) < 24);
+        if (patrol) {
+          patrol.stunned = 2.5;
+          shot.life = 0;
+          boom();
+        }
+      });
+      adventure.shots = adventure.shots.filter(shot => shot.life > 0);
       adventure.traffic.forEach(car => {
+        if (car.police && car.stunned > 0) {
+          car.stunned = Math.max(0, car.stunned - dt);
+          return;
+        }
         car.x += Math.cos(car.angle) * car.speed * dt;
         car.x = (car.x + adventure.worldSize) % adventure.worldSize;
         if (Math.hypot(car.x - adventure.x, car.y - adventure.y) < 30 && invulnerable <= 0) {
@@ -523,24 +658,28 @@
           gameState = 'complete';
           saveBest();
         } else if (currentLevel > 0 && !adventure.chase) {
-          adventure.chase = { x: adventure.x - 220, y: adventure.y, angle: adventure.angle, speed: 58 + currentLevel * 25 };
+          adventure.chase = { x: adventure.x - 220, y: adventure.y, angle: adventure.angle, speed: 58 + currentLevel * 25, stunned: 0 };
         }
       }
       if (adventure.chase) {
         const chase = adventure.chase;
-        const dx = adventure.x - chase.x;
-        const dy = adventure.y - chase.y;
-        const targetAngle = Math.atan2(dy, dx);
-        chase.angle += Math.atan2(Math.sin(targetAngle - chase.angle), Math.cos(targetAngle - chase.angle)) * Math.min(1, dt * 1.8);
-        chase.x += Math.cos(chase.angle) * chase.speed * dt;
-        chase.y += Math.sin(chase.angle) * chase.speed * dt;
-        if (Math.hypot(chase.x - adventure.x, chase.y - adventure.y) < 35 && invulnerable <= 0) {
-          lives--;
-          invulnerable = 1.1;
-          adventure.chase = null;
-          if (lives <= 0) {
-            gameState = 'over';
-            saveBest();
+        if (chase.stunned > 0) {
+          chase.stunned = Math.max(0, chase.stunned - dt);
+        } else {
+          const dx = adventure.x - chase.x;
+          const dy = adventure.y - chase.y;
+          const targetAngle = Math.atan2(dy, dx);
+          chase.angle += Math.atan2(Math.sin(targetAngle - chase.angle), Math.cos(targetAngle - chase.angle)) * Math.min(1, dt * 1.8);
+          chase.x += Math.cos(chase.angle) * chase.speed * dt;
+          chase.y += Math.sin(chase.angle) * chase.speed * dt;
+          if (Math.hypot(chase.x - adventure.x, chase.y - adventure.y) < 35 && invulnerable <= 0) {
+            lives--;
+            invulnerable = 1.1;
+            adventure.chase = null;
+            if (lives <= 0) {
+              gameState = 'over';
+              saveBest();
+            }
           }
         }
       }
@@ -565,6 +704,36 @@
     }
 
     function drawAdventure() {
+      if (adventure.interior) {
+        ctx.fillStyle = '#172033';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = adventure.interior.type === 'shop' ? '#0f766e' : '#78350f';
+        ctx.fillRect(22, 22, canvas.width - 44, canvas.height - 44);
+        ctx.fillStyle = '#fef3c7';
+        ctx.fillRect(42, 42, canvas.width - 84, canvas.height - 84);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(70, 145, 340, 16);
+        ctx.fillStyle = adventure.interior.type === 'shop' ? '#14b8a6' : '#b45309';
+        ctx.fillRect(86, 108, 72, 36);
+        ctx.fillRect(180, 108, 72, 36);
+        ctx.fillRect(274, 108, 72, 36);
+        ctx.fillStyle = '#0f172a';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold 27px system-ui';
+        ctx.fillText(adventure.interior.type === 'shop' ? 'متجر الحارة' : 'بيت في المدينة', 240, 80);
+        ctx.fillStyle = '#16a34a';
+        ctx.font = 'bold 20px system-ui';
+        ctx.fillText(adventure.interior.rewarded ? 'المكان اتزار — اضغط تفاعل للخروج' : 'اضغط تفاعل لاستلام هدية الزيارة والخروج', 240, 195);
+        ctx.font = '48px system-ui';
+        ctx.fillText('🧍', 240, 310);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(205, 500, 70, 40);
+        ctx.fillStyle = '#facc15';
+        ctx.font = '16px system-ui';
+        ctx.fillText('باب الخروج', 240, 520);
+        return;
+      }
       const cameraX = adventure.x - canvas.width / 2;
       const cameraY = adventure.y - canvas.height / 2;
       ctx.fillStyle = '#315b39';
@@ -592,6 +761,12 @@
         for (let wy = y + 15; wy < y + building.h - 10; wy += 28) {
           for (let wx = x + 12; wx < x + building.w - 8; wx += 24) ctx.fillRect(wx, wy, 11, 12);
         }
+        ctx.fillStyle = building.type === 'shop' ? '#22d3ee' : '#fbbf24';
+        ctx.fillRect(x + building.w / 2 - 10, y + building.h - 9, 20, 10);
+        ctx.fillStyle = '#fff';
+        ctx.font = 'bold 11px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText(building.type === 'shop' ? 'محل' : 'بيت', x + building.w / 2, y + 15);
       });
       adventure.checkpoints.forEach((point, index) => {
         const x = point.x - cameraX;
@@ -611,10 +786,24 @@
           ctx.fillText('المهمة', x, y - 28);
         }
       });
-      adventure.traffic.forEach(car => drawCar(car.x - cameraX, car.y - cameraY, car.angle, car.color, .8));
-      if (adventure.chase) drawCar(adventure.chase.x - cameraX, adventure.chase.y - cameraY, adventure.chase.angle, '#f8fafc', 1, true);
-      if (invulnerable <= 0 || Math.floor(elapsed * 14) % 2 === 0) {
+      adventure.traffic.forEach(car => drawCar(car.x - cameraX, car.y - cameraY, car.angle, car.color, .8, car.police && car.stunned <= 0));
+      if (adventure.chase) drawCar(adventure.chase.x - cameraX, adventure.chase.y - cameraY, adventure.chase.angle, '#f8fafc', 1, adventure.chase.stunned <= 0);
+      adventure.shots.forEach(shot => {
+        ctx.fillStyle = '#67e8f9';
+        ctx.shadowColor = '#22d3ee';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(shot.x - cameraX, shot.y - cameraY, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      });
+      if (!adventure.inCar) {
+        drawCar(adventure.vehicle.x - cameraX, adventure.vehicle.y - cameraY, adventure.vehicle.angle, '#f97316', 1.1);
+      }
+      if (adventure.inCar && (invulnerable <= 0 || Math.floor(elapsed * 14) % 2 === 0)) {
         drawCar(canvas.width / 2, canvas.height / 2, adventure.angle, '#f97316', 1.1);
+      } else if (!adventure.inCar) {
+        drawEmoji('🧍', canvas.width / 2, canvas.height / 2, 34);
       }
     }
     document.querySelectorAll('.game-tile').forEach(tile => {
@@ -1298,6 +1487,18 @@
         player.x = Math.max(12, Math.min(canvas.width - player.w - 12, pos.x - player.w / 2));
         player.y = Math.max(72, Math.min(canvas.height - player.h - 22, pos.y - player.h / 2));
         shoot();
+      } else if (mode === 'adventure') {
+        const dx = pos.x - canvas.width / 2;
+        const dy = pos.y - canvas.height / 2;
+        if (!adventure.inCar && Math.hypot(dx, dy) > 40) {
+          adventure.angle = Math.atan2(dy, dx);
+          const nextX = adventure.x + Math.cos(adventure.angle) * 35;
+          const nextY = adventure.y + Math.sin(adventure.angle) * 35;
+          if (!adventureBlocked(nextX, nextY)) {
+            adventure.x = nextX;
+            adventure.y = nextY;
+          }
+        }
       } else {
         const lane = pos.x < 205 ? 0 : pos.x > 275 ? 2 : 1;
         player.lane = lane;
@@ -1340,6 +1541,15 @@
       button.addEventListener('pointercancel', release);
       button.addEventListener('lostpointercapture', release);
     });
+    driveControls.querySelectorAll('[data-action]').forEach(button => {
+      button.addEventListener('pointerdown', event => {
+        event.preventDefault();
+        ensureAudio();
+        if (button.dataset.action === 'vehicle') toggleAdventureVehicle();
+        else if (button.dataset.action === 'interact') adventureInteract();
+        else if (button.dataset.action === 'weapon') fireAdventureWeapon();
+      });
+    });
     document.addEventListener('pointerup', () => {
       driveControls.querySelectorAll('[data-drive]').forEach(button => { keys[button.dataset.drive] = false; });
     });
@@ -1364,6 +1574,9 @@
         player.h = 28;
         setTimeout(() => { studentSliding = false; player.h = 46; }, 700);
       }
+      if (mode === 'adventure' && key === 'e') toggleAdventureVehicle();
+      if (mode === 'adventure' && key === 'f') adventureInteract();
+      if (mode === 'adventure' && key === ' ') fireAdventureWeapon();
       if (mode === 'sky' && key === ' ') shoot();
       if (['city', 'tuktuk'].includes(mode) && key === 'ArrowLeft') changeLane(-1);
       if (['city', 'tuktuk'].includes(mode) && key === 'ArrowRight') changeLane(1);
