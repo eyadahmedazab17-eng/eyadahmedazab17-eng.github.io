@@ -441,7 +441,7 @@
     }
     function initAdventure() {
       adventure.x = 38;
-      adventure.y = 38;
+      adventure.y = 338;
       adventure.angle = 0;
       adventure.speed = 0;
       adventure.time = levelConfig.time;
@@ -449,7 +449,7 @@
       adventure.cash = 0;
       adventure.ammo = 12;
       adventure.inCar = true;
-      adventure.vehicle = { x: 38, y: 38, angle: 0 };
+      adventure.vehicle = { x: 38, y: 338, angle: 0 };
       adventure.interior = null;
       adventure.shots = [];
       adventure.chase = null;
@@ -462,11 +462,11 @@
           const y = row * 300 + 70;
           adventure.buildings.push({
             x, y, w: 92, h: 112, type: (row + column) % 2 ? 'shop' : 'home',
-            color: ['#475569', '#52525b', '#57534e', '#3f6212'][(row + column) % 4]
+            color: ['#9a654b', '#8d7460', '#6e716a', '#8a573e'][(row + column) % 4]
           });
           adventure.buildings.push({
             x: x + 110, y: y + 32, w: 74, h: 138, type: (row + column) % 2 ? 'home' : 'shop',
-            color: ['#334155', '#4b5563', '#3f3f46'][(row * 2 + column) % 3]
+            color: ['#786b5d', '#a16b4b', '#73776f'][(row * 2 + column) % 3]
           });
         }
       }
@@ -703,6 +703,268 @@
       ctx.restore();
     }
 
+    function projectAdventurePoint(worldX, worldY, height = 0) {
+      const dx = worldX - adventure.x;
+      const dy = worldY - adventure.y;
+      const forward = dx * Math.cos(adventure.angle) + dy * Math.sin(adventure.angle);
+      const lateral = dx * Math.sin(adventure.angle) - dy * Math.cos(adventure.angle);
+      const depth = forward + 145;
+      if (depth < 28) return null;
+      const scale = 245 / depth;
+      return {
+        x: canvas.width / 2 + lateral * scale,
+        y: 145 + 245 * 205 / depth - height * scale,
+        scale,
+        forward,
+        lateral
+      };
+    }
+
+    function polygon(points, color) {
+      if (points.some(point => !point)) return;
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(points[0].x, points[0].y);
+      for (let i = 1; i < points.length; i++) ctx.lineTo(points[i].x, points[i].y);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    function drawPerspectiveBuilding(building) {
+      const center = projectAdventurePoint(building.x + building.w / 2, building.y + building.h / 2);
+      if (!center || center.forward < -50 || center.forward > 1300 || Math.abs(center.lateral) > 950) return;
+      const h = building.type === 'shop' ? 45 : 38;
+      const ground = [
+        projectAdventurePoint(building.x, building.y),
+        projectAdventurePoint(building.x + building.w, building.y),
+        projectAdventurePoint(building.x + building.w, building.y + building.h),
+        projectAdventurePoint(building.x, building.y + building.h)
+      ];
+      const roof = [
+        projectAdventurePoint(building.x, building.y, h),
+        projectAdventurePoint(building.x + building.w, building.y, h),
+        projectAdventurePoint(building.x + building.w, building.y + building.h, h),
+        projectAdventurePoint(building.x, building.y + building.h, h)
+      ];
+      if (ground.some(point => !point) || roof.some(point => !point)) return;
+      polygon(ground.map(point => ({ x: point.x + 5, y: point.y + 5 })), 'rgba(0,0,0,.24)');
+      polygon([ground[0], ground[1], roof[1], roof[0]], '#786d5b');
+      polygon([ground[1], ground[2], roof[2], roof[1]], '#574e45');
+      polygon(roof, building.type === 'shop' ? '#92634b' : building.color);
+      polygon([roof[3], roof[2], { x: roof[2].x, y: roof[2].y - h * center.scale * .42 }, { x: roof[3].x, y: roof[3].y - h * center.scale * .42 }], '#6b3f32');
+      ctx.strokeStyle = 'rgba(42,35,29,.28)';
+      ctx.lineWidth = Math.max(.5, center.scale * 1.15);
+      for (let row = 1; row < 5; row++) {
+        const t = row / 5;
+        const leftX = roof[0].x + (roof[3].x - roof[0].x) * t;
+        const leftY = roof[0].y + (roof[3].y - roof[0].y) * t;
+        const rightX = roof[1].x + (roof[2].x - roof[1].x) * t;
+        const rightY = roof[1].y + (roof[2].y - roof[1].y) * t;
+        ctx.beginPath();
+        ctx.moveTo(leftX, leftY);
+        ctx.lineTo(rightX, rightY);
+        ctx.stroke();
+      }
+      const frontCenter = projectAdventurePoint(building.x + building.w / 2, building.y + building.h, h * .42);
+      if (frontCenter && frontCenter.scale < 1.5) {
+        ctx.fillStyle = '#d6c6a5';
+        ctx.fillRect(frontCenter.x - 3 * frontCenter.scale, frontCenter.y - 5 * frontCenter.scale, 6 * frontCenter.scale, 10 * frontCenter.scale);
+        if (building.type === 'shop') {
+          ctx.fillStyle = '#25a9b5';
+          ctx.fillRect(frontCenter.x - 13 * frontCenter.scale, frontCenter.y - 16 * frontCenter.scale, 26 * frontCenter.scale, 5 * frontCenter.scale);
+        }
+      }
+    }
+
+    function drawPalm(worldX, worldY, pole = false) {
+      const base = projectAdventurePoint(worldX, worldY);
+      const top = projectAdventurePoint(worldX, worldY, pole ? 85 : 72);
+      if (!base || !top || base.forward < -80 || base.forward > 1450 || Math.abs(base.lateral) > 950) return;
+      const width = Math.max(1.5, 4 * base.scale);
+      ctx.strokeStyle = pole ? '#302b25' : '#70513a';
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.moveTo(base.x, base.y);
+      ctx.lineTo(top.x, top.y);
+      ctx.stroke();
+      if (pole) {
+        ctx.strokeStyle = 'rgba(35,33,30,.72)';
+        ctx.lineWidth = Math.max(1, base.scale * 1.3);
+        ctx.beginPath();
+        ctx.moveTo(top.x - 35 * top.scale, top.y + 12 * top.scale);
+        ctx.lineTo(top.x + 35 * top.scale, top.y + 12 * top.scale);
+        ctx.stroke();
+        return;
+      }
+      ctx.strokeStyle = '#344b2e';
+      ctx.lineWidth = Math.max(1, 5 * top.scale);
+      for (let i = 0; i < 7; i++) {
+        const angle = (Math.PI * 2 * i) / 7;
+        ctx.beginPath();
+        ctx.moveTo(top.x, top.y);
+        ctx.quadraticCurveTo(
+          top.x + Math.cos(angle) * 13 * top.scale,
+          top.y - 13 * top.scale,
+          top.x + Math.cos(angle) * 27 * top.scale,
+          top.y + Math.sin(angle) * 17 * top.scale
+        );
+        ctx.stroke();
+      }
+    }
+
+    function drawSuburbanStreet() {
+      const sky = ctx.createLinearGradient(0, 0, 0, 230);
+      sky.addColorStop(0, '#c6c6b8');
+      sky.addColorStop(.58, '#aeb7ad');
+      sky.addColorStop(1, '#879184');
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#87917f';
+      ctx.beginPath();
+      ctx.moveTo(0, 150);
+      ctx.lineTo(80, 135);
+      ctx.lineTo(144, 151);
+      ctx.lineTo(210, 132);
+      ctx.lineTo(292, 151);
+      ctx.lineTo(360, 132);
+      ctx.lineTo(480, 153);
+      ctx.lineTo(480, 600);
+      ctx.lineTo(0, 600);
+      ctx.fill();
+
+      const road = new Path2D();
+      road.moveTo(205, 150);
+      road.lineTo(275, 150);
+      road.lineTo(490, 640);
+      road.lineTo(-10, 640);
+      road.closePath();
+      ctx.fillStyle = '#615f59';
+      ctx.fill(road);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(210, 224);
+      ctx.bezierCurveTo(184, 206, 166, 199, 137, 199);
+      ctx.bezierCurveTo(75, 199, 52, 220, 52, 258);
+      ctx.bezierCurveTo(52, 301, 81, 321, 131, 321);
+      ctx.bezierCurveTo(176, 321, 198, 300, 200, 270);
+      ctx.bezierCurveTo(201, 249, 191, 237, 210, 224);
+      ctx.strokeStyle = '#bdb49d';
+      ctx.lineWidth = 70;
+      ctx.stroke();
+      ctx.strokeStyle = '#5d5b55';
+      ctx.lineWidth = 58;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(230,220,198,.65)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+
+      ctx.strokeStyle = '#b7b2a1';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(205, 155);
+      ctx.lineTo(18, 620);
+      ctx.moveTo(275, 155);
+      ctx.lineTo(462, 620);
+      ctx.stroke();
+      ctx.strokeStyle = '#d5c05e';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([19, 25]);
+      ctx.beginPath();
+      ctx.moveTo(240, 168);
+      ctx.lineTo(240, 588);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.save();
+      ctx.translate(268, 474);
+      ctx.rotate(.72);
+      ctx.fillStyle = 'rgba(238,235,216,.9)';
+      for (let i = 0; i < 7; i++) ctx.fillRect(-42 + i * 14, -34, 7, 68);
+      ctx.restore();
+
+      ctx.save();
+      ctx.translate(248, 342);
+      ctx.rotate(.12);
+      ctx.fillStyle = '#e6e1d0';
+      ctx.font = 'bold 15px system-ui';
+      ctx.textAlign = 'center';
+      ctx.fillText('STOP', 0, 0);
+      ctx.restore();
+
+      const farBuildings = [...adventure.buildings].sort((a, b) => {
+        const pa = projectAdventurePoint(a.x + a.w / 2, a.y + a.h / 2);
+        const pb = projectAdventurePoint(b.x + b.w / 2, b.y + b.h / 2);
+        return (pb?.forward || 0) - (pa?.forward || 0);
+      });
+      farBuildings.forEach(drawPerspectiveBuilding);
+      for (let i = 1; i <= 5; i++) {
+        const distance = i * 220 + ((Math.floor(elapsed * 5) % 12) * 8);
+        drawPalm(adventure.x + Math.cos(adventure.angle) * distance + Math.sin(adventure.angle) * 105, adventure.y + Math.sin(adventure.angle) * distance - Math.cos(adventure.angle) * 105, true);
+        drawPalm(adventure.x + Math.cos(adventure.angle) * distance - Math.sin(adventure.angle) * 105, adventure.y + Math.sin(adventure.angle) * distance + Math.cos(adventure.angle) * 105, i % 2 === 0);
+      }
+      ctx.save();
+      ctx.strokeStyle = '#57402e';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.moveTo(74, 399);
+      ctx.quadraticCurveTo(87, 332, 74, 274);
+      ctx.stroke();
+      for (let i = 0; i < 10; i++) {
+        const angle = i * Math.PI * 2 / 10;
+        const endX = 74 + Math.cos(angle) * 55;
+        const endY = 273 + Math.sin(angle) * 34;
+        ctx.beginPath();
+        ctx.moveTo(74, 273);
+        ctx.quadraticCurveTo(74 + Math.cos(angle) * 20, 248 + Math.sin(angle) * 13, endX, endY);
+        ctx.quadraticCurveTo(83 + Math.cos(angle) * 25, 276 + Math.sin(angle) * 17, 74, 273);
+        ctx.fillStyle = i % 3 === 0 ? '#637d46' : '#4e6d3d';
+        ctx.fill();
+      }
+      ctx.fillStyle = '#777267';
+      ctx.fillRect(189, 202, 3, 62);
+      ctx.fillRect(188, 203, 24, 3);
+      ctx.fillStyle = '#d8d1bd';
+      ctx.fillRect(181, 260, 18, 4);
+      ctx.restore();
+      adventure.traffic.forEach(car => {
+        const point = projectAdventurePoint(car.x, car.y);
+        if (point && point.forward > 10 && point.forward < 1000 && Math.abs(point.lateral) < 280) {
+          drawCar(point.x, point.y, car.angle - adventure.angle - Math.PI / 2, car.color, Math.max(.18, Math.min(.95, point.scale * .48)), car.police && car.stunned <= 0);
+        }
+      });
+      if (adventure.chase) {
+        const point = projectAdventurePoint(adventure.chase.x, adventure.chase.y);
+        if (point && point.forward > -120 && point.forward < 1100 && Math.abs(point.lateral) < 300) {
+          drawCar(point.x, point.y, adventure.chase.angle - adventure.angle - Math.PI / 2, '#f8fafc', Math.max(.25, Math.min(1, point.scale * .55)), adventure.chase.stunned <= 0);
+        }
+      }
+      adventure.checkpoints.forEach((point, index) => {
+        const p = projectAdventurePoint(point.x, point.y);
+        if (!p || p.forward < 10 || p.forward > 1050 || Math.abs(p.lateral) > 260) return;
+        ctx.beginPath();
+        ctx.fillStyle = 'rgba(250,204,21,.22)';
+        ctx.arc(p.x, p.y, Math.max(8, 24 * p.scale), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#ffe15c';
+        ctx.font = `bold ${Math.max(12, 24 * p.scale)}px system-ui`;
+        ctx.textAlign = 'center';
+        ctx.fillText('★', p.x, p.y);
+      });
+      adventure.shots.forEach(shot => {
+        const p = projectAdventurePoint(shot.x, shot.y);
+        if (!p) return;
+        ctx.fillStyle = '#8ff4ff';
+        ctx.shadowColor = '#22d3ee';
+        ctx.shadowBlur = 9;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(2, 5 * p.scale), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      });
+    }
+
     function drawAdventure() {
       if (adventure.interior) {
         ctx.fillStyle = '#172033';
@@ -734,76 +996,15 @@
         ctx.fillText('باب الخروج', 240, 520);
         return;
       }
-      const cameraX = adventure.x - canvas.width / 2;
-      const cameraY = adventure.y - canvas.height / 2;
-      ctx.fillStyle = '#315b39';
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-      const firstRoadX = Math.floor(cameraX / 300) * 300;
-      const firstRoadY = Math.floor(cameraY / 300) * 300;
-      for (let x = firstRoadX - 300; x < cameraX + canvas.width + 300; x += 300) {
-        ctx.fillStyle = '#374151';
-        ctx.fillRect(x - cameraX, 0, 76, canvas.height);
-        ctx.fillStyle = 'rgba(255,255,255,.55)';
-        for (let y = -40; y < canvas.height; y += 52) ctx.fillRect(x - cameraX + 37, y, 3, 23);
-      }
-      for (let y = firstRoadY - 300; y < cameraY + canvas.height + 300; y += 300) {
-        ctx.fillStyle = '#374151';
-        ctx.fillRect(0, y - cameraY, canvas.width, 76);
-        ctx.fillStyle = 'rgba(255,255,255,.55)';
-        for (let x = -40; x < canvas.width; x += 52) ctx.fillRect(x, y - cameraY + 37, 23, 3);
-      }
-      adventure.buildings.forEach(building => {
-        const x = building.x - cameraX;
-        const y = building.y - cameraY;
-        if (x + building.w < 0 || y + building.h < 0 || x > canvas.width || y > canvas.height) return;
-        roundedRect(x, y, building.w, building.h, 10, building.color);
-        ctx.fillStyle = 'rgba(255,255,255,.14)';
-        for (let wy = y + 15; wy < y + building.h - 10; wy += 28) {
-          for (let wx = x + 12; wx < x + building.w - 8; wx += 24) ctx.fillRect(wx, wy, 11, 12);
-        }
-        ctx.fillStyle = building.type === 'shop' ? '#22d3ee' : '#fbbf24';
-        ctx.fillRect(x + building.w / 2 - 10, y + building.h - 9, 20, 10);
-        ctx.fillStyle = '#fff';
-        ctx.font = 'bold 11px system-ui';
-        ctx.textAlign = 'center';
-        ctx.fillText(building.type === 'shop' ? 'محل' : 'بيت', x + building.w / 2, y + 15);
-      });
-      adventure.checkpoints.forEach((point, index) => {
-        const x = point.x - cameraX;
-        const y = point.y - cameraY;
-        ctx.beginPath();
-        ctx.fillStyle = 'rgba(250,204,21,.22)';
-        ctx.arc(x, y, 28 + Math.sin(elapsed * 5) * 4, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.fillStyle = '#facc15';
-        ctx.font = 'bold 25px system-ui';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('★', x, y);
-        if (index === 0) {
-          ctx.fillStyle = '#fff';
-          ctx.font = 'bold 12px system-ui';
-          ctx.fillText('المهمة', x, y - 28);
-        }
-      });
-      adventure.traffic.forEach(car => drawCar(car.x - cameraX, car.y - cameraY, car.angle, car.color, .8, car.police && car.stunned <= 0));
-      if (adventure.chase) drawCar(adventure.chase.x - cameraX, adventure.chase.y - cameraY, adventure.chase.angle, '#f8fafc', 1, adventure.chase.stunned <= 0);
-      adventure.shots.forEach(shot => {
-        ctx.fillStyle = '#67e8f9';
-        ctx.shadowColor = '#22d3ee';
-        ctx.shadowBlur = 10;
-        ctx.beginPath();
-        ctx.arc(shot.x - cameraX, shot.y - cameraY, 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.shadowBlur = 0;
-      });
+      drawSuburbanStreet();
+      const parkedCar = adventure.inCar ? null : projectAdventurePoint(adventure.vehicle.x, adventure.vehicle.y);
       if (!adventure.inCar) {
-        drawCar(adventure.vehicle.x - cameraX, adventure.vehicle.y - cameraY, adventure.vehicle.angle, '#f97316', 1.1);
+        if (parkedCar) drawCar(parkedCar.x, parkedCar.y, adventure.vehicle.angle - adventure.angle - Math.PI / 2, '#f97316', Math.max(.35, Math.min(1.1, parkedCar.scale * .65)));
       }
       if (adventure.inCar && (invulnerable <= 0 || Math.floor(elapsed * 14) % 2 === 0)) {
-        drawCar(canvas.width / 2, canvas.height / 2, adventure.angle, '#f97316', 1.1);
+        drawCar(canvas.width / 2, canvas.height - 105, -Math.PI / 2, '#f97316', 1.1);
       } else if (!adventure.inCar) {
-        drawEmoji('🧍', canvas.width / 2, canvas.height / 2, 34);
+        drawEmoji('🧍', canvas.width / 2, canvas.height - 105, 34);
       }
     }
     document.querySelectorAll('.game-tile').forEach(tile => {
